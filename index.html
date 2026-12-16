@@ -166,6 +166,10 @@ $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="
 const znShow=()=>{$("znBox").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
 let oid = "", dueStr = "", lastWa = "", sent = false;
+// Clear an old error as soon as the customer types, autofills, picks an option or adds a jar.
+function clearErr(){ $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
+["input","change"].forEach(ev=>$("f").addEventListener(ev, clearErr));
+$("menu").addEventListener("click", e=>{ if(e.target.closest("button[data-k]")) clearErr(); });
 function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : "Send order on WhatsApp"; }
 $("go").addEventListener("click",()=>{
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.

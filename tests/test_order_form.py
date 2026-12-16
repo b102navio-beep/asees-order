@@ -275,3 +275,13 @@ def test_copy_buttons(browser):
     f.tap("#cz"); assert f.page.evaluate("navigator.clipboard.readText()") == "aseesfoods"
     f.tap("#ca"); assert f.page.evaluate("navigator.clipboard.readText()") == "16"
     f.close()
+
+
+def test_old_error_clears_when_field_is_filled(form):
+    """Amit: 'Enter your name.' stayed on screen after autofill filled the name."""
+    form.add(HARI); form.details(name="", pay="Venmo"); form.send()
+    assert form.page.inner_text("#err2") == "Enter your name."
+    form.page.fill("#nm", "Amit Test")          # typing or autofill fires input/change
+    assert form.page.is_hidden("#err2") and form.page.inner_text("#err") == ""
+    form.send()
+    assert len(form.posts) == 1 and form.posts[0]["name"] == "Amit Test"
