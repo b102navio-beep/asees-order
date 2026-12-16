@@ -92,6 +92,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p id="err" role="alert"></p>
 <div class="total">
 <div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small></div>
+<p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
 </div>
 
@@ -172,7 +173,8 @@ $("go").addEventListener("click",()=>{
  else if(!nm) err="Enter your name.";
  else if(ph.replace(/\D/g,"").length<10) err="Enter your WhatsApp number with area code.";
  else if(how==="Local delivery" && !ad) err="Enter your delivery address.";
- $("err").textContent = err; if(err) return;
+ $("err").textContent = err; $("err2").textContent = err; $("err2").hidden = !err;
+ if(err){ const f = !L.length ? $("menu") : !nm ? $("nm") : ph.replace(/\D/g,"").length<10 ? $("ph") : $("ad"); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.focus && f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
  const sig = JSON.stringify([L.map(l=>l.t), nm, ph, how, ad, $("pay").value, $("zn").value.trim(), nt]);
  // Same order tapped again (e.g. WhatsApp did not open): reopen WhatsApp, do not log a second order.
  if(sig===lastSig && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
