@@ -73,7 +73,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <div class="row">
 <div><label for="how">Pickup or delivery</label>
 <select id="how"><option>Pickup</option><option>Local delivery</option></select></div>
-<div><label for="dt">Preferred date</label><input id="dt" type="date"></div>
 </div>
 <div id="addrBox" hidden><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
 <label for="pay">Pay with</label>
@@ -162,7 +161,7 @@ $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="
 let oid = "";
 $("go").addEventListener("click",()=>{
  const {L,tot} = render();
- const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, ad=$("ad").value.trim(), nt=$("nt").value.trim(), dt=$("dt").value;
+ const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, ad=$("ad").value.trim(), nt=$("nt").value.trim();
  let err = "";
  if(!L.length) err="Add at least one jar.";
  else if(!nm) err="Enter your name.";
@@ -172,13 +171,13 @@ $("go").addEventListener("click",()=>{
  const d = new Date();
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
- const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Total: $${tot}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how==="Local delivery"?`Delivery: ${ad}`:"Pickup", dt?`Date: ${dt}`:"", `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
+ const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Total: $${tot}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how==="Local delivery"?`Delivery: ${ad}`:"Pickup", `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
  $("oid").textContent = oid; $("dtot").textContent = "$"+tot;
  $("venmoBox").hidden = pay!=="Venmo"; $("zelleBox").hidden = pay!=="Zelle";
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${tot}&note=${encodeURIComponent("ASEES order "+oid)}`;
  $("done").hidden = false;
  const a = document.createElement("a");
- try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, how, address:ad, date:dt, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
+ try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener";
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
