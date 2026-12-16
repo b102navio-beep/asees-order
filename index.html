@@ -35,7 +35,7 @@ header img{display:block;width:min(420px,100%);height:auto;margin:0 auto}
 <header><div class="wrap">
 <h1><img src="logo.png" alt="Asees Foods — A blessing in every jar" width="900" height="281"></h1>
 </div></header>
-<div class="band"><b>ORDER FORM</b><br><span>Pick your jars, send the order on WhatsApp, then pay the exact amount shown by Zelle or Venmo.</span></div>
+<div class="band"><b>ORDER FORM</b><br><span>Pick your jars, send the order on WhatsApp, then pay by Zelle or Venmo.</span></div>
 
 <style>
 main{padding:22px 0 40px}
@@ -77,6 +77,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <div id="addrBox" hidden><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
 <label for="pay">Pay with</label>
 <select id="pay"></select>
+<div id="znBox" hidden><label for="zn">Name on your Zelle account (only if different from your name above)</label><input id="zn" autocomplete="off"></div>
 <label for="nt">Notes (optional)</label>
 <textarea id="nt" rows="2"></textarea>
 </form>
@@ -103,12 +104,12 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .due{font:italic 700 44px Fraunces,Georgia,serif;color:var(--chi);margin:4px 0 8px}
 </style>
 <section id="done" hidden>
-<h2>Step 2: pay exactly</h2>
+<h2>Step 2: pay</h2>
 <p class="due" id="dtot"></p>
-<p>Order <b id="oid"></b>. Please pay this exact amount, including the cents. It already includes a small discount and is how we match your payment, so no note is needed.</p>
+<p>Order <b id="oid"></b>. No note or memo needed, we match your payment automatically.</p>
 <div id="venmoBox" hidden>
 <a class="pbtn" id="vlink" href="#">Pay with Venmo</a>
-<p class="note">Opens Venmo with the exact amount filled in. Just confirm.</p>
+<p class="note">Opens Venmo with the amount filled in. Just confirm.</p>
 </div>
 <div id="zelleBox" hidden>
 <p>Scan in your bank's app, or send by Zelle to Geetanjali at:</p>
@@ -116,7 +117,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p class="big">(201) 803-5576</p>
 <button class="pbtn alt" id="cz" type="button">Copy Zelle number</button>
 <button class="pbtn alt" id="ca" type="button">Copy amount</button>
-<p class="note">In Zelle, paste or type the exact amount above. No memo needed.</p>
+<p class="note">In Zelle, send the amount above. No memo needed.</p>
 </div>
 <p class="note">If WhatsApp didn't open, message us at +1 (201) 803-5576 with your order number.</p>
 </section>
@@ -159,6 +160,7 @@ $("menu").addEventListener("click",e=>{
  render();
 });
 $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="Local delivery"});
+const znShow=()=>{$("znBox").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
 let oid = "", dueStr = "";
 $("go").addEventListener("click",()=>{
@@ -173,14 +175,14 @@ $("go").addEventListener("click",()=>{
  const d = new Date();
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
- const due = (Math.round(tot*100) - (1 + Math.floor(Math.random()*99)))/100; dueStr = due.toFixed(2);
- const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Total: $${tot}`, `Pay exactly: $${dueStr}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how==="Local delivery"?`Delivery: ${ad}`:"Pickup", `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
+ dueStr = String(tot); const zn = pay==="Zelle" ? $("zn").value.trim() : "";
+ const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Total: $${tot}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how==="Local delivery"?`Delivery: ${ad}`:"Pickup", `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
  $("oid").textContent = oid; $("dtot").textContent = "$"+dueStr;
  $("venmoBox").hidden = pay!=="Venmo"; $("zelleBox").hidden = pay!=="Zelle";
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+oid)}`;
  $("done").hidden = false;
  const a = document.createElement("a");
- try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
+ try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener";
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
