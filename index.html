@@ -126,6 +126,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 const VENMO = "Geetu-A";     // Venmo username, without @
 const ZELLE = "2018035576";
 const WA = "12018035576";
+const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
 const ITEMS = [
  {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",p:{"8 oz":12}},
  {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",p:{"12 oz":16}},
@@ -177,6 +178,7 @@ $("go").addEventListener("click",()=>{
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${tot}&note=${encodeURIComponent("ASEES order "+oid)}`;
  $("done").hidden = false;
  const a = document.createElement("a");
+ try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, how, address:ad, date:dt, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener";
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
