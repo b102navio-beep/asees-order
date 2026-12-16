@@ -112,10 +112,10 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p class="note">Opens Venmo with the amount filled in. Just confirm.</p>
 </div>
 <div id="zelleBox" hidden>
-<p>Scan in your bank's app, or send by Zelle to Geetanjali at:</p>
-<img src="zelle.png" alt="Zelle QR code to pay Geetanjali" width="590" height="670" style="display:block;width:min(260px,100%);height:auto">
-<p class="big">(201) 803-5576</p>
-<button class="pbtn alt" id="cz" type="button">Copy Zelle number</button>
+<p>Scan in your bank's app, or send by Zelle to <b>ASEES FOODS LLC</b>, Zelle tag:</p>
+<img src="zelle.png" alt="Zelle QR code to pay ASEES FOODS LLC" width="600" height="673" style="display:block;width:min(260px,100%);height:auto">
+<p class="big">aseesfoods</p>
+<button class="pbtn alt" id="cz" type="button">Copy Zelle tag</button>
 <button class="pbtn alt" id="ca" type="button">Copy amount</button>
 <p class="note">In Zelle, send the amount above. No memo needed.</p>
 </div>
@@ -125,8 +125,8 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 
 <script>
 {
-const VENMO = "Geetu-A";     // Venmo username, without @
-const ZELLE = "2018035576";
+const VENMO = "";            // ASEES Venmo username, without @ (empty = Venmo hidden)
+const ZELLE = "aseesfoods";  // ASEES FOODS LLC Zelle tag
 const WA = "12018035576";
 const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
 const ITEMS = [
