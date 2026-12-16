@@ -119,13 +119,14 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <button class="pbtn alt" id="ca" type="button">Copy amount</button>
 <p class="note">In Zelle, send the amount above. No memo needed.</p>
 </div>
-<p class="note">If WhatsApp didn't open, message us at +1 (201) 803-5576 with your order number.</p>
+<a class="pbtn" id="walink" href="#" target="_blank" rel="noopener" style="background:#1f8f4e">Send order on WhatsApp</a>
+<p class="note">Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (201) 803-5576.</p>
 </section>
 </main>
 
 <script>
 {
-const VENMO = "";            // ASEES Venmo username, without @ (empty = Venmo hidden)
+const VENMO = "Geetu-A";     // Venmo username, without @ (empty = Venmo hidden)
 const ZELLE = "aseesfoods";  // ASEES FOODS LLC Zelle tag
 const WA = "12018035576";
 const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
@@ -183,7 +184,7 @@ $("go").addEventListener("click",()=>{
  $("done").hidden = false;
  const a = document.createElement("a");
  try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
- a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener";
+ a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener"; $("walink").href = a.href;
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
 });
