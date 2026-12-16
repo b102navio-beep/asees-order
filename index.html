@@ -152,20 +152,24 @@ function lines(){
 function render(){
  const L = lines(), tot = L.reduce((a,b)=>a+b.v,0), c = L.reduce((a,b)=>a+b.c,0);
  $("tot").textContent = "$"+tot;
- $("cnt").textContent = c ? c+" jar"+(c>1?"s":"") : "No jars yet";
+ $("cnt").textContent = c ? L.map(l=>l.t).join(", ") : "No jars yet";
  return {L,tot};
 }
 $("menu").addEventListener("click",e=>{
  const b = e.target.closest("button[data-k]"); if(!b) return;
  const k = b.dataset.k; q[k] = Math.max(0,(q[k]||0)+Number(b.dataset.d));
  const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = q[k];
+ if(sent) setSent(false); // starting a new order
  render();
 });
 $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="Local delivery"});
 const znShow=()=>{$("znBox").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
-let oid = "", dueStr = "", lastSig = "", lastWa = "";
+let oid = "", dueStr = "", lastWa = "", sent = false;
+function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : "Send order on WhatsApp"; }
 $("go").addEventListener("click",()=>{
+ // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
+ if(sent && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
  const {L,tot} = render();
  const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, ad=$("ad").value.trim(), nt=$("nt").value.trim();
  let err = "";
@@ -175,9 +179,6 @@ $("go").addEventListener("click",()=>{
  else if(how==="Local delivery" && !ad) err="Enter your delivery address.";
  $("err").textContent = err; $("err2").textContent = err; $("err2").hidden = !err;
  if(err){ const f = !L.length ? $("menu") : !nm ? $("nm") : ph.replace(/\D/g,"").length<10 ? $("ph") : $("ad"); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.focus && f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
- const sig = JSON.stringify([L.map(l=>l.t), nm, ph, how, ad, $("pay").value, $("zn").value.trim(), nt]);
- // Same order tapped again (e.g. WhatsApp did not open): reopen WhatsApp, do not log a second order.
- if(sig===lastSig && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
  const d = new Date();
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
@@ -190,7 +191,10 @@ $("go").addEventListener("click",()=>{
  const a = document.createElement("a");
  try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener"; $("walink").href = a.href;
- lastSig = sig; lastWa = a.href;
+ lastWa = a.href;
+ // Empty the cart so a next order starts fresh (old jars can never ride along).
+ for(const k in q){ const [i,s]=k.split("|"); $(oidOf(i,s)).textContent = 0; delete q[k]; }
+ render(); setSent(true);
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
 });
