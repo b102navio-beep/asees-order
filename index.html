@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asees Foods – Order</title>
+<meta property="og:title" content="Asees Foods – Order">
+<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles. Order on WhatsApp, pay by Zelle or Venmo.">
+<meta property="og:image" content="https://order.aseesfoodsllc.com/og.jpg">
+<meta property="og:url" content="https://order.aseesfoodsllc.com/">
+<meta property="og:type" content="website">
+<link rel="icon" href="logo.png">
+<meta name="claude:search" content="An order form for homemade Indian pickles. Customers pick jars and sizes, see a running total, send the order as a WhatsApp message, then pay by Venmo or Zelle. White page with the brand's chilli-plant logo, red italic serif names, green bands and a gold rule, with each jar's label shown, like a small food shop's online order sheet.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600;1,700&family=Montserrat:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#2e2a24;--mute:#6b6258;--tur:#c9a227;--chi:#b5211b;--grn:#2f5e35;--line:#e8e2d6;--card:#ffffff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fraunces,Georgia,serif;font-style:italic;line-height:1.05;margin:0;color:var(--chi)}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--chi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px 0 18px;border-bottom:4px solid var(--tur)}
+header img{display:block;width:min(420px,100%);height:auto;margin:0 auto}
+.band{background:var(--grn);color:#fbf6ea;text-align:center;padding:12px 18px;font-weight:600}
+.band b{letter-spacing:.12em}
+</style>
+<header><div class="wrap">
+<h1><img src="logo.png" alt="Asees Foods — A blessing in every jar" width="900" height="281"></h1>
+</div></header>
+<div class="band"><b>ORDER FORM</b><br><span>Pick your jars and send the order on WhatsApp. Pay by Zelle or Venmo once we confirm delivery.</span></div>
+
+<style>
+main{padding:22px 0 40px}
+section{margin-bottom:26px}
+h2{font-size:26px;margin-bottom:12px}
+.item{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.item img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}
+.item b{font:italic 700 24px Fraunces,Georgia,serif;color:var(--chi)}
+.item small{display:block;color:var(--grn);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.sizes{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.sz{display:flex;align-items:center;gap:8px}
+.sz span{width:78px}
+.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.qty button{width:44px;border:0;background:transparent;color:var(--ink);font-size:20px}
+.qty output{width:30px;text-align:center;font-weight:600}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 14px}
+.note{color:var(--mute);font-size:14px}
+</style>
+<main class="wrap">
+<section>
+<h2>Pickles</h2>
+<div id="menu"></div>
+<p class="note">Refrigerated pickles. Keep cold once you get them.</p>
+</section>
+
+<section>
+<h2>Your details</h2>
+<form id="f" novalidate>
+<div class="row">
+<div><label for="nm">Name</label><input id="nm" autocomplete="name" required></div>
+<div><label for="ph">WhatsApp number</label><input id="ph" type="tel" autocomplete="tel" required></div>
+</div>
+<div class="row">
+<div><label for="how">Pickup or delivery</label>
+<select id="how"><option>Pickup</option><option>Local delivery</option></select></div>
+<div><label for="dt">Preferred date</label><input id="dt" type="date"></div>
+</div>
+<div id="addrBox" hidden><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
+<label for="pay">Pay with</label>
+<select id="pay"></select>
+<label for="nt">Notes (optional)</label>
+<textarea id="nt" rows="2"></textarea>
+</form>
+</section>
+
+<style>
+.total{position:sticky;bottom:0;background:var(--chi);color:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.total strong{font:italic 700 28px Fraunces,Georgia,serif}
+.btn{border:0;border-radius:10px;padding:0 18px;font-weight:600;background:#fff;color:#7a150d}
+#err{color:var(--chi);font-weight:600;min-height:1.5em}
+</style>
+<p id="err" role="alert"></p>
+<div class="total">
+<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small></div>
+<button class="btn" id="go" type="button">Send order on WhatsApp</button>
+</div>
+
+<style>
+#done{margin-top:26px;border:2px solid var(--tur);border-radius:14px;padding:18px}
+#done h2{font-size:24px}
+.pbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:10px;background:#008cff;color:#fff;font-weight:600;text-decoration:none;margin:8px 8px 0 0;border:0}
+.pbtn.alt{background:var(--grn)}
+.big{font-size:22px;font-weight:600;letter-spacing:.02em}
+</style>
+<section id="done" hidden>
+<h2>Step 2: pay <span id="dtot"></span> after we confirm</h2>
+<p>Order <b id="oid"></b> is sent. Please pay once we confirm your delivery on WhatsApp, and put this order number in the payment note.</p>
+<div id="venmoBox" hidden>
+<a class="pbtn" id="vlink" href="#">Pay with Venmo</a>
+<p class="note">Opens Venmo with the amount and note filled in. Just confirm.</p>
+</div>
+<div id="zelleBox" hidden>
+<p>Scan in your bank's app, or send by Zelle to Geetanjali at:</p>
+<img src="zelle.png" alt="Zelle QR code to pay Geetanjali" width="590" height="670" style="display:block;width:min(260px,100%);height:auto">
+<p class="big">(201) 803-5576</p>
+<button class="pbtn alt" id="cz" type="button">Copy Zelle number</button>
+<button class="pbtn alt" id="co" type="button">Copy order number</button>
+<p class="note">Zelle has no pay link, so type the amount and put the order number in the memo.</p>
+</div>
+<p class="note">If WhatsApp didn't open, message us at +1 (201) 803-5576 with your order number.</p>
+</section>
+</main>
+
+<script>
+{
+const VENMO = "Geetu-A";     // Venmo username, without @
+const ZELLE = "2018035576";
+const WA = "12018035576";
+const ITEMS = [
+ {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",p:{"8 oz":12}},
+ {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",p:{"12 oz":16}},
+ {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",p:{"8 oz":12}}
+];
+const q = {};
+const $ = id => document.getElementById(id);
+const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
+
+$("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}" alt="${it.n} label" width="800" height="425" loading="lazy"><b>${it.n}</b><small>${it.d}</small><div class="sizes">${
+ Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · $${it.p[s]}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
+}</div></div>`).join("");
+
+$("pay").innerHTML = (VENMO ? ["Venmo","Zelle"] : ["Zelle"]).map(p=>`<option>${p}</option>`).join("");
+
+function lines(){
+ return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v}});
+}
+function render(){
+ const L = lines(), tot = L.reduce((a,b)=>a+b.v,0), c = L.reduce((a,b)=>a+b.c,0);
+ $("tot").textContent = "$"+tot;
+ $("cnt").textContent = c ? c+" jar"+(c>1?"s":"") : "No jars yet";
+ return {L,tot};
+}
+$("menu").addEventListener("click",e=>{
+ const b = e.target.closest("button[data-k]"); if(!b) return;
+ const k = b.dataset.k; q[k] = Math.max(0,(q[k]||0)+Number(b.dataset.d));
+ const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = q[k];
+ render();
+});
+$("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="Local delivery"});
+
+let oid = "";
+$("go").addEventListener("click",()=>{
+ const {L,tot} = render();
+ const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, ad=$("ad").value.trim(), nt=$("nt").value.trim(), dt=$("dt").value;
+ let err = "";
+ if(!L.length) err="Add at least one jar.";
+ else if(!nm) err="Enter your name.";
+ else if(!ph) err="Enter your WhatsApp number.";
+ else if(how==="Local delivery" && !ad) err="Enter your delivery address.";
+ $("err").textContent = err; if(err) return;
+ const d = new Date();
+ oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
+ const pay=$("pay").value;
+ const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Total: $${tot}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how==="Local delivery"?`Delivery: ${ad}`:"Pickup", dt?`Date: ${dt}`:"", `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
+ $("oid").textContent = oid; $("dtot").textContent = "$"+tot;
+ $("venmoBox").hidden = pay!=="Venmo"; $("zelleBox").hidden = pay!=="Zelle";
+ if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${tot}&note=${encodeURIComponent("ASEES order "+oid)}`;
+ $("done").hidden = false;
+ const a = document.createElement("a");
+ a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener";
+ document.body.appendChild(a); a.click(); a.remove();
+ $("done").scrollIntoView({behavior:"smooth"});
+});
+async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(e){b.textContent=t}}
+$("cz").addEventListener("click",e=>copy(ZELLE,e.currentTarget));
+$("co").addEventListener("click",e=>copy(oid,e.currentTarget));
+render();
+}
+</script>
+</body>
+</html>
