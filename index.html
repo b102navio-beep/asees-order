@@ -163,16 +163,19 @@ $("menu").addEventListener("click",e=>{
 $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="Local delivery"});
 const znShow=()=>{$("znBox").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
-let oid = "", dueStr = "";
+let oid = "", dueStr = "", lastSig = "", lastWa = "";
 $("go").addEventListener("click",()=>{
  const {L,tot} = render();
  const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, ad=$("ad").value.trim(), nt=$("nt").value.trim();
  let err = "";
  if(!L.length) err="Add at least one jar.";
  else if(!nm) err="Enter your name.";
- else if(!ph) err="Enter your WhatsApp number.";
+ else if(ph.replace(/\D/g,"").length<10) err="Enter your WhatsApp number with area code.";
  else if(how==="Local delivery" && !ad) err="Enter your delivery address.";
  $("err").textContent = err; if(err) return;
+ const sig = JSON.stringify([L.map(l=>l.t), nm, ph, how, ad, $("pay").value, $("zn").value.trim(), nt]);
+ // Same order tapped again (e.g. WhatsApp did not open): reopen WhatsApp, do not log a second order.
+ if(sig===lastSig && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
  const d = new Date();
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
@@ -185,6 +188,7 @@ $("go").addEventListener("click",()=>{
  const a = document.createElement("a");
  try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener"; $("walink").href = a.href;
+ lastSig = sig; lastWa = a.href;
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
 });
