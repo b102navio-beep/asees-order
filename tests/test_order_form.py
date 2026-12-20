@@ -114,7 +114,12 @@ def test_page_loads_with_menu_prices_images(form):
     p.wait_for_timeout(800)
     broken = p.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src)")
     assert broken == []
-    assert p.locator("#pay option").all_inner_texts() == ["Venmo", "Zelle"]
+    assert p.locator("#pay option").all_inner_texts() == ["Zelle", "Venmo"]
+    # Zelle is the default and its QR shows before Send; hidden when Venmo is picked
+    assert p.locator("#pay").input_value() == "Zelle"
+    assert p.locator("#zPre").is_visible() and p.locator("#zPre img").is_visible()
+    p.select_option("#pay", "Venmo"); assert not p.locator("#zPre").is_visible()
+    p.select_option("#pay", "Zelle"); assert p.locator("#zPre").is_visible()
     assert "preferred" not in p.content().lower()
     assert form.bar() == ("$0", "No jars yet")
 

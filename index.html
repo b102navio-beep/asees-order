@@ -77,6 +77,11 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <div id="addrBox" hidden><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
 <label for="pay">Pay with</label>
 <select id="pay"></select>
+<div id="zPre" hidden style="margin:10px 0;padding:12px;border:2px solid var(--tur);border-radius:12px">
+<p style="margin:0 0 8px"><b>Zelle to ASEES FOODS LLC</b>, Zelle tag <b>aseesfoods</b>. Scan in your bank's app:</p>
+<img src="zelle.png" alt="Zelle QR code to pay ASEES FOODS LLC" width="600" height="673" style="display:block;width:min(180px,60%);height:auto">
+<p class="note" style="margin:8px 0 0">Tap Send first: we'll show your order number and exact amount to pay.</p>
+</div>
 <div id="znBox" hidden><label for="zn">Name on your Zelle account (only if different from your name above)</label><input id="zn" autocomplete="off"></div>
 <label for="nt">Notes (optional)</label>
 <textarea id="nt" rows="2"></textarea>
@@ -146,7 +151,7 @@ $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}" al
  Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · $${it.p[s]}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
 }</div></div>`).join("");
 
-$("pay").innerHTML = (VENMO ? ["Venmo","Zelle"] : ["Zelle"]).map(p=>`<option>${p}</option>`).join("");
+$("pay").innerHTML = (VENMO ? ["Zelle","Venmo"] : ["Zelle"]).map(p=>`<option>${p}</option>`).join("");
 
 function lines(){
  return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v}});
@@ -165,7 +170,7 @@ $("menu").addEventListener("click",e=>{
  render();
 });
 $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="Local delivery"});
-const znShow=()=>{$("znBox").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
+const znShow=()=>{$("znBox").hidden = $("zPre").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
 let oid = "", dueStr = "", lastWa = "", sent = false;
 // Clear an old error as soon as the customer types, autofills, picks an option or adds a jar.
