@@ -247,6 +247,38 @@ def test_next_order_starts_with_empty_cart(form):
     assert "Nimbu" not in form.wa_message(-1)
 
 
+def test_same_order_after_reload_asks_before_logging_again(form):
+    """Shalini: the same 3 jars reached the sheet twice. A resend after a reload must ask first."""
+    form.add(NIMBU); form.add(SARDI); form.details(name="Shalini Test", phone="(201) 555-0111"); form.send()
+    first = form.posts[0]["oid"]
+    form.page.reload(); form.page.wait_for_load_state("networkidle")
+    form.add(SARDI); form.add(NIMBU); form.details(name="Shalini Test", phone="201-555-0111"); form.send()
+    assert len(form.posts) == 1, "a repeat of the same jars must not be logged on the first tap"
+    assert first in form.page.inner_text("#err2") and form.page.is_visible("#err2")
+    form.send()
+    assert len(form.posts) == 2, "second tap places it as a new order"
+    assert form.posts[1]["oid"] != first
+
+
+def test_repeat_customer_with_different_jars_is_not_asked(form):
+    """Amit: repeat customers can order again; only an identical resend is questioned."""
+    form.add(NIMBU); form.details(phone="(201) 555-0122"); form.send()
+    form.page.reload(); form.page.wait_for_load_state("networkidle")
+    form.add(HARI); form.details(phone="(201) 555-0122"); form.send()
+    assert len(form.posts) == 2
+    assert form.page.is_hidden("#err2")
+
+
+def test_changing_the_cart_after_the_question_asks_again(form):
+    form.add(SARDI); form.details(phone="(201) 555-0133"); form.send()
+    form.page.reload(); form.page.wait_for_load_state("networkidle")
+    form.add(SARDI); form.details(phone="(201) 555-0133"); form.send()
+    assert len(form.posts) == 1
+    form.add(SARDI); form.remove(SARDI)   # touched the cart: confirmation resets
+    form.send()
+    assert len(form.posts) == 1, "still the same jars, so it asks again"
+
+
 def test_taps_on_plus_buttons_never_hit_another_product(form):
     """Wherever a + button sits on screen, a tap there adds that product or lands on the red bar, never another product."""
     if not form.mobile:
