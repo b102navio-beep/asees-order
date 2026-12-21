@@ -173,8 +173,12 @@ $("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="
 const znShow=()=>{$("znBox").hidden = $("zPre").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
 let oid = "", dueStr = "", lastWa = "", sent = false;
+let dupOk = "";
+// Orders sent from this phone in the last 24 hours (kept on the phone only).
+function recent(){ try { return (JSON.parse(localStorage.getItem("asees_sent")||"[]")).filter(o=>Date.now()-o.t<864e5); } catch(e){ return []; } }
+function remember(k){ try { localStorage.setItem("asees_sent", JSON.stringify([{k, id:oid, t:Date.now()}, ...recent()].slice(0,10))); } catch(e){} }
 // Clear an old error as soon as the customer types, autofills, picks an option or adds a jar.
-function clearErr(){ $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
+function clearErr(){ dupOk = ""; $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
 ["input","change"].forEach(ev=>$("f").addEventListener(ev, clearErr));
 $("menu").addEventListener("click", e=>{ if(e.target.closest("button[data-k]")) clearErr(); });
 function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : "Send order on WhatsApp"; }
@@ -190,6 +194,16 @@ $("go").addEventListener("click",()=>{
  else if(how==="Local delivery" && !ad) err="Enter your delivery address.";
  $("err").textContent = err; $("err2").textContent = err; $("err2").hidden = !err;
  if(err){ const f = !L.length ? $("menu") : !nm ? $("nm") : ph.replace(/\D/g,"").length<10 ? $("ph") : $("ad"); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.focus && f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
+ // Same customer, same jars, already sent from this phone in the last 24 hours (e.g. after a page reload):
+ // ask once before logging a second order. A second tap on Send places it as a new order.
+ const dupKey = ph.replace(/\D/g,"").slice(-10)+"|"+L.map(l=>l.t).sort().join(";");
+ const prev = recent().find(o=>o.k===dupKey);
+ if(prev && dupOk!==dupKey){
+  dupOk = dupKey;
+  const m = `You already sent this order as ${prev.id}. Tap Send again only if you want a second, separate order.`;
+  $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = false; return;
+ }
+ dupOk = "";
  const d = new Date();
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
@@ -201,6 +215,7 @@ $("go").addEventListener("click",()=>{
  $("done").hidden = false;
  const a = document.createElement("a");
  try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
+ remember(dupKey);
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener"; $("walink").href = a.href;
  lastWa = a.href;
  // Empty the cart so a next order starts fresh (old jars can never ride along).
