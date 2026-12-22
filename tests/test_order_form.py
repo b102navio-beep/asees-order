@@ -333,7 +333,7 @@ def test_old_error_clears_when_field_is_filled(form):
 
 def test_ways_to_get_the_jars(form):
     p = form.page
-    assert p.locator("#how option").all_inner_texts() == ["Pickup", "Local delivery", "Drop-off (NY and CT)"], "shipping stays hidden"
+    assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]
     form.add(NIMBU)
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
     p.select_option("#how", "Local delivery")
@@ -359,7 +359,7 @@ def test_local_delivery_only_within_five_miles(form, zip_, ok):
         assert ("more than 5 miles" if len(zip_) >= 5 else "5-digit ZIP") in form.page.inner_text("#err2")
 
 
-# ---------- shipping (hidden from customers; ?shiptest=1 shows it) ----------
+# ---------- shipping ----------
 
 class ShipForm(Form):
     """The form with shipping showing and the price service stubbed. Replies are used in order; the last one repeats."""
@@ -384,7 +384,7 @@ class ShipForm(Form):
                           headers={"Access-Control-Allow-Origin": "*"})
 
         self.page.route("**/macros/**", log)
-        self.page.goto(URL + "?shiptest=1")
+        self.page.goto(URL)
         self.page.wait_for_load_state("networkidle")
 
     def ship_to(self, street="1 Main St", city="Rye", state="NY", zip_="10580", **kw):
@@ -554,7 +554,7 @@ def test_google_gets_no_personal_code(browser):
 
     ctx.route(lambda u: u.startswith("http"), serve)
     page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
-    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.click("#go")
+    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go")
     page.wait_for_timeout(500)
     layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
     assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
@@ -569,7 +569,7 @@ def test_google_is_off_away_from_the_live_address(opened):
     assert f.page.evaluate("window.dataLayer === undefined")
 
 
-def test_shipping_is_the_starting_choice_when_it_is_on(ship):
+def test_shipping_is_the_starting_choice(ship):
     f = ship(); p = f.page
     assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]
     assert p.input_value("#how") == "Ship to me" and p.is_visible("#sa") and not p.is_visible("#ad")
@@ -580,5 +580,6 @@ def test_shipping_is_the_starting_choice_when_it_is_on(ship):
     assert not p.is_visible("#sa") and p.inner_text("#tot") == "$12"
 
 
-def test_pickup_is_the_starting_choice_while_shipping_is_off(form):
-    assert form.page.input_value("#how") == "Pickup" and not form.page.is_visible("#sa")
+def test_ships_to_48_states_and_dc(form):
+    states = form.page.locator("#ss option").evaluate_all("o => o.map(x => x.value)")
+    assert len(states) == 50 and states[0] == "" and {"TX", "CA", "DC"} <= set(states) and not {"AK", "HI", "PR"} & set(states)

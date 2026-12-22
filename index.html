@@ -171,11 +171,12 @@ const ITEMS = [
 // Local delivery: flat fee, ZIP codes whose centre is within 5 miles (straight line) of Allendale, NJ 07401.
 const LOCAL_FEE = 7;
 const LOCAL_ZIPS = ["07401","07417","07423","07430","07432","07446","07450","07451","07452","07458","07463","07481","07656","07676","07677"];
-// Shipping at Shopify's live price. false = customers don't see it. While it is off,
+// Shipping at Shopify's live price, and the starting choice. false = customers don't see it. While it is off,
 // opening the page with ?shiptest=1 shows it for testing.
-const SHIP_ON = false;
+const SHIP_ON = true;
 const SHIP = SHIP_ON || new URLSearchParams(location.search).get("shiptest")==="1";
-const SHIP_STATES = ["NY","NJ","CT"], SHIP_MAX = 3;
+// The 48 connected states and DC. Keep in step with ShippingQuote.gs and the zone in Shopify.
+const SHIP_STATES = "AL AR AZ CA CO CT DC DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(" "), SHIP_MAX = 3;
 const PICKUP = "Pickup", LOCAL = "Local delivery", DROP = "Drop-off (NY and CT)", SHIPPED = "Ship to me";
 const q = {};
 const $ = id => document.getElementById(id);
@@ -292,7 +293,7 @@ $("go").addEventListener("click",()=>{
   if(how===LOCAL){
    if(!$("ad").value.trim()) return ["Enter your delivery address.", "ad"];
    if(!zip5("dz")) return ["Enter a 5-digit ZIP code.", "dz"];
-   if(!LOCAL_ZIPS.includes(zip5("dz"))) return ["That ZIP code is more than 5 miles from Allendale. Choose Pickup or the NY / CT drop-off point.", "how"];
+   if(!LOCAL_ZIPS.includes(zip5("dz"))) return ["That ZIP code is more than 5 miles from Allendale. Choose shipping, pickup or the NY and CT drop-off.", "how"];
   }
   if(how===SHIPPED){
    if(jarCount()>SHIP_MAX) return [`We ship up to ${SHIP_MAX} jars per order. For more, message us on WhatsApp.`, "menu"];
