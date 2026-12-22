@@ -333,22 +333,22 @@ def test_old_error_clears_when_field_is_filled(form):
 
 def test_ways_to_get_the_jars(form):
     p = form.page
-    assert p.locator("#how option").all_inner_texts() == ["Pickup", "Local delivery", "Drop-off point (NY / CT)"], "shipping stays hidden"
+    assert p.locator("#how option").all_inner_texts() == ["Pickup", "Local delivery", "Drop-off (NY and CT)"], "shipping stays hidden"
     form.add(NIMBU)
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
     p.select_option("#how", "Local delivery")
     assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz")
     assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#dz")
-    p.select_option("#how", "Drop-off point (NY / CT)")
+    p.select_option("#how", "Drop-off (NY and CT)")
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
-    assert "to be confirmed" in p.inner_text("#howMsg")
+    assert "WhatsApp to arrange" in p.inner_text("#howMsg")
 
 
 def test_drop_off_order(form):
-    form.add(SARDI); form.details(how="Drop-off point (NY / CT)"); form.send()
+    form.add(SARDI); form.details(how="Drop-off (NY and CT)"); form.send()
     d = form.posts[0]
-    assert (d["how"], d["address"], d["total"]) == ("Drop-off point (NY / CT)", "", 16)
-    assert "Drop-off point (NY / CT): location to be confirmed" in form.wa_message()
+    assert (d["how"], d["address"], d["total"]) == ("Drop-off (NY and CT)", "", 16)
+    assert "Drop-off (NY and CT)" in form.wa_message()
 
 
 @pytest.mark.parametrize("zip_,ok", [("07458", True), ("07446-1234", True), ("10580", False), ("0740", False)])
@@ -483,7 +483,7 @@ def test_charges_are_shown_separately_before_and_after_send(form):
     assert rows(form, "#dsum") == want and p.inner_text("#dtot") == "$47" and form.posts[0]["total"] == 47
 
 
-@pytest.mark.parametrize("how,name", [("Pickup", "Pickup"), ("Drop-off point (NY / CT)", "Drop-off")])
+@pytest.mark.parametrize("how,name", [("Pickup", "Pickup"), ("Drop-off (NY and CT)", "Drop-off")])
 def test_no_charge_says_free(form, how, name):
     form.add(HARI); form.page.select_option("#how", how)
     got = rows(form, "#sum")
@@ -567,3 +567,18 @@ def test_google_gets_no_personal_code(browser):
 def test_google_is_off_away_from_the_live_address(opened):
     f = opened("?from=wa")
     assert f.page.evaluate("window.dataLayer === undefined")
+
+
+def test_shipping_is_the_starting_choice_when_it_is_on(ship):
+    f = ship(); p = f.page
+    assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]
+    assert p.input_value("#how") == "Ship to me" and p.is_visible("#sa") and not p.is_visible("#ad")
+    f.add(NIMBU); p.fill("#nm", "Asha Rao"); p.fill("#ph", "9145550100")
+    p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580"); p.wait_for_timeout(1000)
+    assert p.inner_text("#tot") == "$22.83"
+    p.select_option("#how", "Pickup")
+    assert not p.is_visible("#sa") and p.inner_text("#tot") == "$12"
+
+
+def test_pickup_is_the_starting_choice_while_shipping_is_off(form):
+    assert form.page.input_value("#how") == "Pickup" and not form.page.is_visible("#sa")
