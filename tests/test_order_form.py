@@ -539,17 +539,31 @@ def test_typing_without_sending_sends_nothing(opened):
 
 
 def test_google_gets_no_personal_code(browser):
-    """With an Analytics id set, Google sees "personal", never the code in the link."""
+    """On the live address Google sees "personal", never the code in the link or anything typed."""
     from pathlib import Path
-    js = (Path(__file__).resolve().parent.parent / "track.js").read_text()
-    assert js.count('const GA_ID = "') == 1
-    import re
-    js = re.sub(r'const GA_ID = "[^"]*"', 'const GA_ID = "G-TEST"', js)
-    ctx = browser.new_context(); page = ctx.new_page()
-    page.route(lambda u: u.startswith("http"), lambda r: r.fulfill(status=200, body=""))
-    page.route("**/track.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=js))
-    page.goto(URL + "?from=p-7k2m9x"); page.wait_for_timeout(300)
+    root = Path(__file__).resolve().parent.parent
+    live = "https://order.aseesfoodsllc.com/"
+    ctx = browser.new_context(); page = ctx.new_page(); tags = []
+
+    def serve(route):
+        url = route.request.url
+        if "googletagmanager" in url:
+            tags.append(url)
+        f = root / (url.split("?")[0][len(live):] or "index.html") if url.startswith(live) else None
+        route.fulfill(path=str(f)) if f and f.is_file() else route.fulfill(status=200, body="")
+
+    ctx.route(lambda u: u.startswith("http"), serve)
+    page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
+    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.click("#go")
+    page.wait_for_timeout(500)
     layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
-    assert "utm_source=personal" in layer and "7k2m9x" not in layer
+    assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
+    assert "utm_source=personal" in layer and "order_sent" in layer
+    assert not any(x in layer for x in ("7k2m9x", "Asha", "9145550100", "AS-"))
     assert "Google Analytics" in page.inner_text("#trackNote")
     ctx.close()
+
+
+def test_google_is_off_away_from_the_live_address(opened):
+    f = opened("?from=wa")
+    assert f.page.evaluate("window.dataLayer === undefined")
