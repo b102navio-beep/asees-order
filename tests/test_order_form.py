@@ -68,10 +68,10 @@ class Form:
     def remove(self, key):
         self.tap(f'button[data-k="{key}"][data-d="-1"]')
 
-    def details(self, name="Test Customer", phone="(914) 555-0100", how="Pickup", address="", pay="Zelle", zelle_name="", notes=""):
+    def details(self, name="Test Customer", phone="(914) 555-0100", how="Pickup", address="", zip_="07401", pay="Zelle", zelle_name="", notes=""):
         p = self.page
         p.fill("#nm", name); p.fill("#ph", phone); p.select_option("#how", how)
-        if address: p.fill("#ad", address)
+        if address: p.fill("#ad", address); p.fill("#dz", zip_)
         p.select_option("#pay", pay)
         if zelle_name: p.fill("#zn", zelle_name)
         if notes: p.fill("#nt", notes)
@@ -198,15 +198,16 @@ def test_zelle_pickup_order(form):
 
 def test_venmo_delivery_order(form):
     form.add(HARI)
-    form.details(how="Local delivery", address="5 Test Lane, Tarrytown", pay="Venmo")
+    form.details(how="Local delivery", address="5 Test Lane, Allendale", pay="Venmo")
     assert not form.page.is_visible("#zn"), "Zelle name box only for Zelle"
     form.send()
     d = form.posts[0]
-    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (12, "Venmo", "", "Local delivery", "5 Test Lane, Tarrytown")
-    assert "Delivery: 5 Test Lane, Tarrytown" in form.wa_message()
+    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19, "Venmo", "", "Local delivery", "5 Test Lane, Allendale, 07401")
+    for want in ("Local delivery: $7", "Total: $19", "Delivery: 5 Test Lane, Allendale, 07401"):
+        assert want in form.wa_message()
     v = urlparse(form.page.get_attribute("#vlink", "href")); q = parse_qs(v.query)
     assert v.netloc == "venmo.com" and v.path == "/u/Geetu-A"
-    assert q == {"txn": ["pay"], "amount": ["12"], "note": [f"ASEES order {d['oid']}"]}
+    assert q == {"txn": ["pay"], "amount": ["19"], "note": [f"ASEES order {d['oid']}"]}
     assert form.page.is_visible("#venmoBox") and not form.page.is_visible("#zelleBox")
 
 
@@ -322,3 +323,136 @@ def test_old_error_clears_when_field_is_filled(form):
     assert form.page.is_hidden("#err2") and form.page.inner_text("#err") == ""
     form.send()
     assert len(form.posts) == 1 and form.posts[0]["name"] == "Amit Test"
+
+
+# ---------- pickup, local delivery, drop-off ----------
+
+def test_ways_to_get_the_jars(form):
+    p = form.page
+    assert p.locator("#how option").all_inner_texts() == ["Pickup", "Local delivery", "Drop-off point (NY / CT)"], "shipping stays hidden"
+    form.add(NIMBU)
+    assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
+    p.select_option("#how", "Local delivery")
+    assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz + $7 delivery")
+    assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#dz")
+    p.select_option("#how", "Drop-off point (NY / CT)")
+    assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
+    assert "to be confirmed" in p.inner_text("#howMsg")
+
+
+def test_drop_off_order(form):
+    form.add(SARDI); form.details(how="Drop-off point (NY / CT)"); form.send()
+    d = form.posts[0]
+    assert (d["how"], d["address"], d["total"]) == ("Drop-off point (NY / CT)", "", 16)
+    assert "Drop-off point (NY / CT): location to be confirmed" in form.wa_message()
+
+
+@pytest.mark.parametrize("zip_,ok", [("07458", True), ("07446-1234", True), ("10580", False), ("0740", False)])
+def test_local_delivery_only_within_five_miles(form, zip_, ok):
+    form.add(HARI); form.details(how="Local delivery", address="5 Test Lane", zip_=zip_); form.send()
+    assert len(form.posts) == (1 if ok else 0)
+    if not ok:
+        assert ("more than 5 miles" if len(zip_) >= 5 else "5-digit ZIP") in form.page.inner_text("#err2")
+
+
+# ---------- shipping (hidden from customers; ?shiptest=1 shows it) ----------
+
+class ShipForm(Form):
+    """The form with shipping showing and the price service stubbed. Replies are used in order; the last one repeats."""
+
+    def __init__(self, browser, device, replies):
+        self.quotes, self.replies = [], list(replies)
+        super().__init__(browser, device)
+        self.page.unroute("**/macros/**")
+
+        def log(route):
+            body = json.loads(route.request.post_data)
+            if body.get("action") != "shipQuote":
+                self.posts.append(body)
+                return route.fulfill(status=200, body="ok")
+            self.quotes.append(body)
+            reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+            if reply is None:
+                return route.abort()
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(reply),
+                          headers={"Access-Control-Allow-Origin": "*"})
+
+        self.page.route("**/macros/**", log)
+        self.page.goto(URL + "?shiptest=1")
+        self.page.wait_for_load_state("networkidle")
+
+    def ship_to(self, street="1 Main St", city="Rye", state="NY", zip_="10580", **kw):
+        self.details(how="Ship to me", **kw)
+        p = self.page
+        p.fill("#sa", street); p.fill("#sc", city); p.select_option("#ss", state); p.fill("#sz", zip_)
+        p.wait_for_timeout(1000)
+
+
+USPS = {"ok": True, "price": 10.83, "service": "USPS Ground Advantage"}
+
+
+@pytest.fixture(params=list(DEVICES))
+def ship(request, browser):
+    made = []
+
+    def make(*replies):
+        f = ShipForm(browser, request.param, replies or (USPS,))
+        made.append(f)
+        return f
+    yield make
+    for f in made:
+        assert f.errors == [], f"page errors: {f.errors}"
+        f.close()
+
+
+def test_shipped_order_adds_the_live_price(ship):
+    f = ship()
+    f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao", pay="Venmo")
+    assert f.bar() == ("$50.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz + $10.83 shipping")
+    assert f.quotes == [{"action": "shipQuote", "items": "2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz",
+                         "city": "Rye", "state": "NY", "zip": "10580"}], "one request, with no name, phone or street"
+    f.send()
+    d = f.posts[0]
+    assert (d["total"], d["due"], d["how"], d["address"]) == (50.83, "50.83", "Ship to me", "1 Main St, Rye, NY 10580")
+    for want in ("Shipping (USPS Ground Advantage): $10.83", "Total: $50.83", "Ship to: 1 Main St, Rye, NY 10580"):
+        assert want in f.wa_message()
+    assert f.page.inner_text("#dtot") == "$50.83"
+    assert parse_qs(urlparse(f.page.get_attribute("#vlink", "href")).query)["amount"] == ["50.83"]
+
+
+def test_changing_jars_or_zip_gets_a_new_price(ship):
+    f = ship(USPS, dict(USPS, price=11.16), dict(USPS, price=12))
+    f.add(NIMBU); f.ship_to()
+    assert f.bar()[0] == "$22.83"
+    f.add(HARI); assert f.bar()[0] == "$24", "the old price must not carry over to different jars"
+    f.page.wait_for_timeout(1000); assert f.bar()[0] == "$35.16"
+    f.page.fill("#sz", "14202"); f.page.wait_for_timeout(1000)
+    assert f.bar()[0] == "$36" and len(f.quotes) == 3
+    f.page.select_option("#how", "Pickup")
+    assert f.bar() == ("$24", "1 x Nimbu Mirch 8 oz, 1 x Hari Mirch 8 oz")
+    f.send(); assert f.posts[0]["total"] == 24 and "Shipping" not in f.wa_message()
+
+
+@pytest.mark.parametrize("reply", [None, {"ok": False, "error": "We don't ship there yet."}, {"ok": True}])
+def test_no_price_means_no_order_until_it_works(ship, reply):
+    f = ship(reply, USPS)
+    f.add(NIMBU); f.ship_to(); f.send()
+    assert f.posts == [] and f.whatsapp == []
+    assert ("We don't ship there yet." if reply and "error" in reply else "couldn't get a shipping price") in f.page.inner_text("#err2")
+    f.page.wait_for_timeout(500); f.send()
+    assert len(f.posts) == 1 and f.posts[0]["total"] == 22.83
+
+
+def test_more_than_three_jars_cannot_ship(ship):
+    f = ship()
+    f.add(NIMBU, 4); f.ship_to(); f.send()
+    assert "up to 3 jars" in f.page.inner_text("#err2") and f.posts == [] and f.quotes == []
+
+
+@pytest.mark.parametrize("field,value,msg", [("sa", "", "Enter your street address."), ("sc", "", "Enter your city."),
+                                             ("sz", "105", "Enter a 5-digit ZIP code.")])
+def test_ship_address_is_required(ship, field, value, msg):
+    f = ship()
+    f.add(NIMBU); f.ship_to(); f.page.fill("#" + field, value); f.send()
+    assert f.page.inner_text("#err2") == msg and f.posts == []
+    assert f.page.evaluate("document.activeElement.id") == field
