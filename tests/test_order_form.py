@@ -38,15 +38,19 @@ def browser():
 class Form:
     """Page object for the order form, with the order log and WhatsApp stubbed."""
 
-    def __init__(self, browser, device, log_status=200):
+    def __init__(self, browser, device, log_status=200, query=""):
         self.ctx = browser.new_context(**DEVICES[device])
         self.page = self.ctx.new_page()
         self.mobile = DEVICES[device].get("has_touch", False)
-        self.posts, self.whatsapp, self.errors = [], [], []
+        self.posts, self.visits, self.whatsapp, self.errors = [], [], [], []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
 
         def log(route):
-            self.posts.append(json.loads(route.request.post_data))
+            body = json.loads(route.request.post_data)
+            if body.get("action") == "visit":
+                self.visits.append(body)
+                return route.fulfill(status=200, body="ok")
+            self.posts.append(body)
             if log_status == 0:
                 route.abort()
             else:
@@ -54,7 +58,7 @@ class Form:
 
         self.page.route("**/macros/**", log)
         self.ctx.route("https://wa.me/**", lambda r: (self.whatsapp.append(r.request.url), r.fulfill(status=200, body="wa")))
-        self.page.goto(URL)
+        self.page.goto(URL + query)
         self.page.wait_for_load_state("networkidle")
 
     def tap(self, sel):
@@ -68,10 +72,10 @@ class Form:
     def remove(self, key):
         self.tap(f'button[data-k="{key}"][data-d="-1"]')
 
-    def details(self, name="Test Customer", phone="(914) 555-0100", how="Pickup", address="", pay="Zelle", zelle_name="", notes=""):
+    def details(self, name="Test Customer", phone="(914) 555-0100", how="Pickup", address="", zip_="07401", pay="Zelle", zelle_name="", notes=""):
         p = self.page
         p.fill("#nm", name); p.fill("#ph", phone); p.select_option("#how", how)
-        if address: p.fill("#ad", address)
+        if address: p.fill("#ad", address); p.fill("#dz", zip_)
         p.select_option("#pay", pay)
         if zelle_name: p.fill("#zn", zelle_name)
         if notes: p.fill("#nt", notes)
@@ -186,7 +190,7 @@ def test_zelle_pickup_order(form):
     msg = form.wa_message()
     assert form.whatsapp[0].startswith("https://wa.me/12018035576?text=")
     for want in (f"New ASEES order {d['oid']}", "- 2 x Nimbu Mirch 8 oz = $24", "- 1 x Sardi ka Magic 12 oz = $16",
-                 "Total: $40", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell"):
+                 "Total: $40", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell", "Jars total: $40", "Pickup: Free"):
         assert want in msg
     p = form.page
     assert p.is_visible("#done") and p.inner_text("#dtot") == "$40" and p.inner_text("#oid") == d["oid"]
@@ -198,15 +202,16 @@ def test_zelle_pickup_order(form):
 
 def test_venmo_delivery_order(form):
     form.add(HARI)
-    form.details(how="Local delivery", address="5 Test Lane, Tarrytown", pay="Venmo")
+    form.details(how="Local delivery", address="5 Test Lane, Allendale", pay="Venmo")
     assert not form.page.is_visible("#zn"), "Zelle name box only for Zelle"
     form.send()
     d = form.posts[0]
-    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (12, "Venmo", "", "Local delivery", "5 Test Lane, Tarrytown")
-    assert "Delivery: 5 Test Lane, Tarrytown" in form.wa_message()
+    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19, "Venmo", "", "Local delivery", "5 Test Lane, Allendale, 07401")
+    for want in ("Jars total: $12", "Delivery charge: $7", "Total: $19", "Delivery: 5 Test Lane, Allendale, 07401"):
+        assert want in form.wa_message()
     v = urlparse(form.page.get_attribute("#vlink", "href")); q = parse_qs(v.query)
     assert v.netloc == "venmo.com" and v.path == "/u/Geetu-A"
-    assert q == {"txn": ["pay"], "amount": ["12"], "note": [f"ASEES order {d['oid']}"]}
+    assert q == {"txn": ["pay"], "amount": ["19"], "note": [f"ASEES order {d['oid']}"]}
     assert form.page.is_visible("#venmoBox") and not form.page.is_visible("#zelleBox")
 
 
@@ -322,3 +327,259 @@ def test_old_error_clears_when_field_is_filled(form):
     assert form.page.is_hidden("#err2") and form.page.inner_text("#err") == ""
     form.send()
     assert len(form.posts) == 1 and form.posts[0]["name"] == "Amit Test"
+
+
+# ---------- pickup, local delivery, drop-off ----------
+
+def test_ways_to_get_the_jars(form):
+    p = form.page
+    assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]
+    form.add(NIMBU)
+    assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
+    p.select_option("#how", "Local delivery")
+    assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz")
+    assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#dz")
+    p.select_option("#how", "Drop-off (NY and CT)")
+    assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
+    assert "WhatsApp to arrange" in p.inner_text("#howMsg")
+
+
+def test_drop_off_order(form):
+    form.add(SARDI); form.details(how="Drop-off (NY and CT)"); form.send()
+    d = form.posts[0]
+    assert (d["how"], d["address"], d["total"]) == ("Drop-off (NY and CT)", "", 16)
+    assert "Drop-off (NY and CT)" in form.wa_message()
+
+
+@pytest.mark.parametrize("zip_,ok", [("07458", True), ("07446-1234", True), ("10580", False), ("0740", False)])
+def test_local_delivery_only_within_five_miles(form, zip_, ok):
+    form.add(HARI); form.details(how="Local delivery", address="5 Test Lane", zip_=zip_); form.send()
+    assert len(form.posts) == (1 if ok else 0)
+    if not ok:
+        assert ("more than 5 miles" if len(zip_) >= 5 else "5-digit ZIP") in form.page.inner_text("#err2")
+
+
+# ---------- shipping ----------
+
+class ShipForm(Form):
+    """The form with shipping showing and the price service stubbed. Replies are used in order; the last one repeats."""
+
+    def __init__(self, browser, device, replies):
+        self.quotes, self.replies = [], list(replies)
+        super().__init__(browser, device)
+        self.page.unroute("**/macros/**")
+
+        def log(route):
+            body = json.loads(route.request.post_data)
+            if body.get("action") == "visit":
+                return route.fulfill(status=200, body="ok")
+            if body.get("action") != "shipQuote":
+                self.posts.append(body)
+                return route.fulfill(status=200, body="ok")
+            self.quotes.append(body)
+            reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+            if reply is None:
+                return route.abort()
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(reply),
+                          headers={"Access-Control-Allow-Origin": "*"})
+
+        self.page.route("**/macros/**", log)
+        self.page.goto(URL)
+        self.page.wait_for_load_state("networkidle")
+
+    def ship_to(self, street="1 Main St", city="Rye", state="NY", zip_="10580", **kw):
+        self.details(how="Ship to me", **kw)
+        p = self.page
+        p.fill("#sa", street); p.fill("#sc", city); p.select_option("#ss", state); p.fill("#sz", zip_)
+        p.wait_for_timeout(1000)
+
+
+USPS = {"ok": True, "price": 10.83, "service": "USPS Ground Advantage"}
+
+
+@pytest.fixture(params=list(DEVICES))
+def ship(request, browser):
+    made = []
+
+    def make(*replies):
+        f = ShipForm(browser, request.param, replies or (USPS,))
+        made.append(f)
+        return f
+    yield make
+    for f in made:
+        assert f.errors == [], f"page errors: {f.errors}"
+        f.close()
+
+
+def test_shipped_order_adds_the_live_price(ship):
+    f = ship()
+    f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao", pay="Venmo")
+    assert f.bar() == ("$50.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
+    assert f.quotes == [{"action": "shipQuote", "items": "2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz",
+                         "city": "Rye", "state": "NY", "zip": "10580"}], "one request, with no name, phone or street"
+    f.send()
+    d = f.posts[0]
+    assert (d["total"], d["due"], d["how"], d["address"]) == (50.83, "50.83", "Ship to me", "1 Main St, Rye, NY 10580")
+    for want in ("Shipping (USPS Ground Advantage): $10.83", "Total: $50.83", "Ship to: 1 Main St, Rye, NY 10580"):
+        assert want in f.wa_message()
+    assert f.page.inner_text("#dtot") == "$50.83"
+    assert parse_qs(urlparse(f.page.get_attribute("#vlink", "href")).query)["amount"] == ["50.83"]
+
+
+def test_changing_jars_or_zip_gets_a_new_price(ship):
+    f = ship(USPS, dict(USPS, price=11.16), dict(USPS, price=12))
+    f.add(NIMBU); f.ship_to()
+    assert f.bar()[0] == "$22.83"
+    f.add(HARI); assert f.bar()[0] == "$24", "the old price must not carry over to different jars"
+    f.page.wait_for_timeout(1000); assert f.bar()[0] == "$35.16"
+    f.page.fill("#sz", "14202"); f.page.wait_for_timeout(1000)
+    assert f.bar()[0] == "$36" and len(f.quotes) == 3
+    f.page.select_option("#how", "Pickup")
+    assert f.bar() == ("$24", "1 x Nimbu Mirch 8 oz, 1 x Hari Mirch 8 oz")
+    f.send(); assert f.posts[0]["total"] == 24 and "Shipping" not in f.wa_message()
+
+
+@pytest.mark.parametrize("reply", [None, {"ok": False, "error": "We don't ship there yet."}, {"ok": True}])
+def test_no_price_means_no_order_until_it_works(ship, reply):
+    f = ship(reply, USPS)
+    f.add(NIMBU); f.ship_to(); f.send()
+    assert f.posts == [] and f.whatsapp == []
+    assert ("We don't ship there yet." if reply and "error" in reply else "couldn't get a shipping price") in f.page.inner_text("#err2")
+    f.page.wait_for_timeout(500); f.send()
+    assert len(f.posts) == 1 and f.posts[0]["total"] == 22.83
+
+
+def test_more_than_three_jars_cannot_ship(ship):
+    f = ship()
+    f.add(NIMBU, 4); f.ship_to(); f.send()
+    assert "up to 3 jars" in f.page.inner_text("#err2") and f.posts == [] and f.quotes == []
+
+
+@pytest.mark.parametrize("field,value,msg", [("sa", "", "Enter your street address."), ("sc", "", "Enter your city."),
+                                             ("sz", "105", "Enter a 5-digit ZIP code.")])
+def test_ship_address_is_required(ship, field, value, msg):
+    f = ship()
+    f.add(NIMBU); f.ship_to(); f.page.fill("#" + field, value); f.send()
+    assert f.page.inner_text("#err2") == msg and f.posts == []
+    assert f.page.evaluate("document.activeElement.id") == field
+
+
+# ---------- Amit: jars, delivery charge and total each shown clearly ----------
+
+def rows(form, table):
+    return [[" ".join(c.split()) for c in r.locator("th,td").all_inner_texts()] for r in form.page.locator(f"{table} tr").all()]
+
+
+def test_charges_are_shown_separately_before_and_after_send(form):
+    p = form.page
+    assert not p.is_visible("#sumBox")
+    form.add(NIMBU, 2); form.add(SARDI)
+    form.details(how="Local delivery", address="5 Test Lane")
+    want = [["2 x Nimbu Mirch 8 oz", "$24"], ["1 x Sardi ka Magic 12 oz", "$16"], ["Jars total", "$40"],
+            ["Delivery charge Local delivery, within 5 miles of Allendale", "$7"], ["Total to pay", "$47"]]
+    assert rows(form, "#sum") == want
+    assert p.inner_text("#split") == "Jars $40 + delivery charge $7"
+    form.send()
+    assert rows(form, "#dsum") == want and p.inner_text("#dtot") == "$47" and form.posts[0]["total"] == 47
+
+
+@pytest.mark.parametrize("how,name", [("Pickup", "Pickup"), ("Drop-off (NY and CT)", "Drop-off")])
+def test_no_charge_says_free(form, how, name):
+    form.add(HARI); form.page.select_option("#how", how)
+    got = rows(form, "#sum")
+    assert got[1] == ["Jars total", "$12"] and got[2][0].startswith(name) and got[2][1] == "Free" and got[3] == ["Total to pay", "$12"]
+
+
+def test_shipping_is_never_shown_as_free_before_the_price_is_in(ship):
+    f = ship()
+    f.add(NIMBU); f.page.select_option("#how", "Ship to me")
+    assert rows(f, "#sum")[2:] == [["Shipping charge", "Price to come"], ["Total before shipping", "$12"]]
+    f.ship_to()
+    assert rows(f, "#sum")[2:] == [["Shipping charge Shipping (USPS Ground Advantage)", "$10.83"], ["Total to pay", "$22.83"]]
+
+
+# ---------- visit counting (track.js) ----------
+
+@pytest.fixture(params=list(DEVICES))
+def opened(request, browser):
+    made = []
+
+    def make(query):
+        made.append(Form(browser, request.param, query=query))
+        return made[-1]
+
+    yield make
+    for f in made:
+        assert not f.errors
+        f.ctx.close()
+
+
+@pytest.mark.parametrize("query,src", [("", "direct"), ("?from=wa", "wa"), ("?from=IG", "ig"), ("?from=p-7k2m9x", "p-7k2m9x"),
+                                       ("?from=%3Cb%3Ex", "direct"), ("?from=" + "a" * 30, "direct")])
+def test_link_source_is_counted_once_and_saved_with_the_order(opened, query, src):
+    f = opened(query)
+    assert f.visits == [{"action": "visit", "page": "form", "src": src}]
+    f.page.goto(URL); f.page.wait_for_load_state("networkidle")   # same visit, link code gone from the address
+    assert len(f.visits) == 1
+    f.add(NIMBU); f.details(); f.send()
+    assert f.posts[0]["src"] == src
+
+
+def test_owner_link_stops_counting_that_device(opened):
+    f = opened("?from=owner")
+    f.page.goto(URL + "?from=wa"); f.page.wait_for_load_state("networkidle")
+    assert f.visits == []
+
+
+def test_typing_without_sending_sends_nothing(opened):
+    f = opened("?from=wa")
+    f.add(NIMBU); f.details(name="Asha Rao")
+    assert f.posts == [] and "Asha" not in json.dumps(f.visits) and len(f.visits) == 1
+    assert "only when you tap Send" in f.page.inner_text("#trackNote")
+
+
+def test_google_gets_no_personal_code(browser):
+    """On the live address Google sees "personal", never the code in the link or anything typed."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    live = "https://order.aseesfoodsllc.com/"
+    ctx = browser.new_context(); page = ctx.new_page(); tags = []
+
+    def serve(route):
+        url = route.request.url
+        if "googletagmanager" in url:
+            tags.append(url)
+        f = root / (url.split("?")[0][len(live):] or "index.html") if url.startswith(live) else None
+        route.fulfill(path=str(f)) if f and f.is_file() else route.fulfill(status=200, body="")
+
+    ctx.route(lambda u: u.startswith("http"), serve)
+    page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
+    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go")
+    page.wait_for_timeout(500)
+    layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
+    assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
+    assert "utm_source=personal" in layer and "order_sent" in layer
+    assert not any(x in layer for x in ("7k2m9x", "Asha", "9145550100", "AS-"))
+    assert "Google Analytics" in page.inner_text("#trackNote")
+    ctx.close()
+
+
+def test_google_is_off_away_from_the_live_address(opened):
+    f = opened("?from=wa")
+    assert f.page.evaluate("window.dataLayer === undefined")
+
+
+def test_shipping_is_the_starting_choice(ship):
+    f = ship(); p = f.page
+    assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]
+    assert p.input_value("#how") == "Ship to me" and p.is_visible("#sa") and not p.is_visible("#ad")
+    f.add(NIMBU); p.fill("#nm", "Asha Rao"); p.fill("#ph", "9145550100")
+    p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580"); p.wait_for_timeout(1000)
+    assert p.inner_text("#tot") == "$22.83"
+    p.select_option("#how", "Pickup")
+    assert not p.is_visible("#sa") and p.inner_text("#tot") == "$12"
+
+
+def test_ships_to_48_states_and_dc(form):
+    states = form.page.locator("#ss option").evaluate_all("o => o.map(x => x.value)")
+    assert len(states) == 50 and states[0] == "" and {"TX", "CA", "DC"} <= set(states) and not {"AK", "HI", "PR"} & set(states)

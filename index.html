@@ -72,9 +72,23 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </div>
 <div class="row">
 <div><label for="how">Pickup or delivery</label>
-<select id="how"><option>Pickup</option><option>Local delivery</option></select></div>
+<select id="how"></select></div>
 </div>
-<div id="addrBox" hidden><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
+<p class="note" id="howMsg" role="status" style="margin:8px 0 0"></p>
+<div id="addrBox" hidden>
+<div class="row">
+<div><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
+<div><label for="dz">ZIP code</label><input id="dz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
+</div>
+</div>
+<div id="shipBox" hidden>
+<label for="sa">Street address</label><input id="sa" autocomplete="address-line1">
+<div class="row">
+<div><label for="sc">City</label><input id="sc" autocomplete="address-level2"></div>
+<div><label for="ss">State</label><select id="ss" autocomplete="address-level1"><option value="">Choose</option></select></div>
+<div><label for="sz">ZIP code</label><input id="sz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
+</div>
+</div>
 <label for="pay">Pay with</label>
 <select id="pay"></select>
 <div id="zPre" hidden style="margin:10px 0;padding:12px;border:2px solid var(--tur);border-radius:12px">
@@ -91,12 +105,22 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <style>
 .total{position:sticky;bottom:0;background:var(--grn);color:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .total strong{font:italic 700 28px Fraunces,Georgia,serif}
+.sum{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.sum th,.sum td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
+.sum td{text-align:right;white-space:nowrap;padding-left:14px}
+.sum .sub th,.sum .sub td{font-weight:700}
+.sum small{font-weight:400}
+.sum .all th,.sum .all td{border-bottom:0;font-weight:700;font-size:20px;color:var(--chi)}
 .btn{border:0;border-radius:10px;padding:0 18px;font-weight:600;background:#fff;color:var(--grn)}
 #err{color:var(--chi);font-weight:600;min-height:1.5em}
 </style>
+<section id="sumBox" hidden>
+<h2>Your order</h2>
+<table class="sum" id="sum"></table>
+</section>
 <p id="err" role="alert"></p>
 <div class="total">
-<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small></div>
+<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small><br><small id="split"></small></div>
 <p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
 </div>
@@ -112,6 +136,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <section id="done" hidden>
 <h2>Step 2: pay</h2>
 <p class="due" id="dtot"></p>
+<table class="sum" id="dsum" style="margin-bottom:12px"></table>
 <p>Order <b id="oid"></b>. No note or memo needed, we match your payment automatically.</p>
 <div id="venmoBox" hidden>
 <a class="pbtn" id="vlink" href="#">Pay with Venmo</a>
@@ -143,6 +168,16 @@ const ITEMS = [
  {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",p:{"12 oz":16}},
  {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",p:{"8 oz":12}}
 ];
+// Local delivery: flat fee, ZIP codes whose centre is within 5 miles (straight line) of Allendale, NJ 07401.
+const LOCAL_FEE = 7;
+const LOCAL_ZIPS = ["07401","07417","07423","07430","07432","07446","07450","07451","07452","07458","07463","07481","07656","07676","07677"];
+// Shipping at Shopify's live price, and the starting choice. false = customers don't see it. While it is off,
+// opening the page with ?shiptest=1 shows it for testing.
+const SHIP_ON = true;
+const SHIP = SHIP_ON || new URLSearchParams(location.search).get("shiptest")==="1";
+// The 48 connected states and DC. Keep in step with ShippingQuote.gs and the zone in Shopify.
+const SHIP_STATES = "AL AR AZ CA CO CT DC DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(" "), SHIP_MAX = 3;
+const PICKUP = "Pickup", LOCAL = "Local delivery", DROP = "Drop-off (NY and CT)", SHIPPED = "Ship to me";
 const q = {};
 const $ = id => document.getElementById(id);
 const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
@@ -156,20 +191,81 @@ $("pay").innerHTML = (VENMO ? ["Zelle","Venmo"] : ["Zelle"]).map(p=>`<option>${p
 function lines(){
  return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v}});
 }
+const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
+const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
+const jarCount = () => lines().reduce((a,b)=>a+b.c,0);
+// The live quote from Shopify. It only counts for the exact jars, city, state and ZIP it was made for.
+let quote = null, asking = "", shipErr = "", shipTimer = 0;
+const QUOTE_LIFE = 10*60*1000;
+const shipKey = () => JSON.stringify([lines().map(l=>l.t), $("sc").value.trim().toLowerCase(), $("ss").value, zip5("sz")]);
+const shipReady = () => jarCount()>0 && jarCount()<=SHIP_MAX && !!$("sc").value.trim() && !!$("ss").value && !!zip5("sz");
+const validQuote = () => quote && quote.key===shipKey() && Date.now()-quote.at<QUOTE_LIFE ? quote : null;
+function askShip(){
+ clearTimeout(shipTimer);
+ if($("how").value!==SHIPPED || !shipReady() || validQuote() || asking===shipKey()) return;
+ const key = asking = shipKey(); shipErr = ""; render();
+ const stop = new AbortController(), t = setTimeout(()=>stop.abort(), 15000);
+ // Only the jars, city, state and ZIP are sent for a price, never the name, phone or street.
+ fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify({action:"shipQuote", items:lines().map(l=>l.t).join("; "), city:$("sc").value.trim(), state:$("ss").value, zip:zip5("sz")})})
+  .then(r=>r.json())
+  .then(d=>{ if(asking!==key) return;
+   if(d && d.ok && Number(d.price)>0) quote = {key, at:Date.now(), price:Math.round(Number(d.price)*100)/100, service:String(d.service||"")};
+   else shipErr = (d && d.error) || "We couldn't get a shipping price."; })
+  .catch(()=>{ if(asking===key) shipErr = "We couldn't get a shipping price."; })
+  .finally(()=>{ clearTimeout(t); if(asking===key){ asking = ""; render(); } });
+}
+let lastKey = "";
+function shipSoon(){
+ // Leaving a field fires "change" with nothing new in it: keep the message on screen then.
+ const k = $("how").value+shipKey(); if(k===lastKey) return; lastKey = k;
+ shipErr = ""; clearTimeout(shipTimer); shipTimer = setTimeout(askShip, 600); render(); }
+// What getting the jars to the customer adds: {v: dollars, t: name on the order}, or null when free or not known yet.
+function charge(){
+ const how = $("how").value, s = how===SHIPPED ? validQuote() : null;
+ if(how===LOCAL) return {v:LOCAL_FEE, t:LOCAL};
+ return s ? {v:s.price, t:`Shipping (${s.service})`} : null;
+}
+// What the customer pays for getting the jars, in words. A shipping price that isn't in yet is never shown as free.
+const feeText = fee => fee ? "$"+money(fee.v) : $("how").value===SHIPPED ? "Price to come" : "Free";
+const feeName = () => ({[PICKUP]:"Pickup",[LOCAL]:"Delivery charge",[DROP]:"Drop-off",[SHIPPED]:"Shipping charge"})[$("how").value];
+function summary(L,jars,fee,tot){
+ const row = (c,a,b) => `<tr class="${c}"><th scope="row">${a}</th><td>${b}</td></tr>`;
+ const extra = $("how").value===LOCAL ? "<br><small>Local delivery, within 5 miles of Allendale</small>" : $("how").value===DROP ? "<br><small>New York and Connecticut</small>" : fee ? `<br><small>${fee.t.replace(/[<>&]/g,"")}</small>` : "";
+ return L.map(l=>row("",l.t,"$"+money(l.v))).join("") + row("sub","Jars total","$"+money(jars)) + row("sub",feeName()+extra,feeText(fee)) + row("all",$("how").value===SHIPPED && !fee ? "Total before shipping" : "Total to pay","$"+money(tot));
+}
+function howMessage(){
+ const how = $("how").value, s = validQuote();
+ if(how===LOCAL) return `Local delivery is $${LOCAL_FEE}, within 5 miles of Allendale, NJ.`;
+ if(how===DROP) return "For customers in New York and Connecticut. We'll message you on WhatsApp to arrange it.";
+ if(how!==SHIPPED) return "";
+ if(jarCount()>SHIP_MAX) return `We ship up to ${SHIP_MAX} jars per order. For more, message us on WhatsApp at +1 (201) 803-5576.`;
+ if(jarCount() && s) return `Shipping: $${money(s.price)} by ${s.service}.`;
+ return asking ? "Getting the shipping price..." : shipErr || "Add your jars, city, state and ZIP code to see the shipping price.";
+}
 function render(){
- const L = lines(), tot = L.reduce((a,b)=>a+b.v,0), c = L.reduce((a,b)=>a+b.c,0);
- $("tot").textContent = "$"+tot;
- $("cnt").textContent = c ? L.map(l=>l.t).join(", ") : "No jars yet";
- return {L,tot};
+ const L = lines(), jars = L.reduce((a,b)=>a+b.v,0), fee = L.length ? charge() : null;
+ const tot = Math.round((jars+(fee?fee.v:0))*100)/100;
+ $("tot").textContent = "$"+money(tot);
+ $("cnt").textContent = L.length ? L.map(l=>l.t).join(", ") : "No jars yet";
+ $("split").textContent = L.length ? `Jars $${money(jars)} + ${feeName().toLowerCase()} ${fee ? feeText(fee) : feeText(fee).toLowerCase()}` : "";
+ $("sumBox").hidden = !L.length; $("sum").innerHTML = L.length ? summary(L,jars,fee,tot) : "";
+ $("howMsg").textContent = howMessage();
+ return {L,tot,fee,jars};
 }
 $("menu").addEventListener("click",e=>{
  const b = e.target.closest("button[data-k]"); if(!b) return;
  const k = b.dataset.k; q[k] = Math.max(0,(q[k]||0)+Number(b.dataset.d));
  const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = q[k];
  if(sent) setSent(false); // starting a new order
- render();
+ shipSoon();
 });
-$("how").addEventListener("change",()=>{$("addrBox").hidden = $("how").value!=="Local delivery"});
+// The first one is the starting choice: shipping, whenever it is on.
+[...(SHIP?[SHIPPED]:[]), PICKUP, LOCAL, DROP].forEach(h=>$("how").add(new Option(h)));
+SHIP_STATES.forEach(s=>$("ss").add(new Option(s)));
+function howChanged(){ $("addrBox").hidden = $("how").value!==LOCAL; $("shipBox").hidden = $("how").value!==SHIPPED; shipSoon(); }
+$("how").addEventListener("change",howChanged);
+["sc","ss","sz"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev, shipSoon)));
+howChanged(); // show the boxes that go with the starting choice
 const znShow=()=>{$("znBox").hidden = $("zPre").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
 
 let oid = "", dueStr = "", lastWa = "", sent = false;
@@ -185,15 +281,33 @@ function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" :
 $("go").addEventListener("click",()=>{
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
  if(sent && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
- const {L,tot} = render();
- const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, ad=$("ad").value.trim(), nt=$("nt").value.trim();
- let err = "";
- if(!L.length) err="Add at least one jar.";
- else if(!nm) err="Enter your name.";
- else if(ph.replace(/\D/g,"").length<10) err="Enter your WhatsApp number with area code.";
- else if(how==="Local delivery" && !ad) err="Enter your delivery address.";
+ const {L,tot,fee,jars} = render();
+ const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, nt=$("nt").value.trim();
+ const ad = how===LOCAL ? `${$("ad").value.trim()}, ${$("dz").value.trim()}`
+  : how===SHIPPED ? `${$("sa").value.trim()}, ${$("sc").value.trim()}, ${$("ss").value} ${$("sz").value.trim()}` : "";
+ // [message, where to jump] for the first thing that is missing
+ const problem = () => {
+  if(!L.length) return ["Add at least one jar.", "menu"];
+  if(!nm) return ["Enter your name.", "nm"];
+  if(ph.replace(/\D/g,"").length<10) return ["Enter your WhatsApp number with area code.", "ph"];
+  if(how===LOCAL){
+   if(!$("ad").value.trim()) return ["Enter your delivery address.", "ad"];
+   if(!zip5("dz")) return ["Enter a 5-digit ZIP code.", "dz"];
+   if(!LOCAL_ZIPS.includes(zip5("dz"))) return ["That ZIP code is more than 5 miles from Allendale. Choose shipping, pickup or the NY and CT drop-off.", "how"];
+  }
+  if(how===SHIPPED){
+   if(jarCount()>SHIP_MAX) return [`We ship up to ${SHIP_MAX} jars per order. For more, message us on WhatsApp.`, "menu"];
+   if(!$("sa").value.trim()) return ["Enter your street address.", "sa"];
+   if(!$("sc").value.trim()) return ["Enter your city.", "sc"];
+   if(!$("ss").value) return ["Choose your state.", "ss"];
+   if(!zip5("sz")) return ["Enter a 5-digit ZIP code.", "sz"];
+   if(!fee){ const e = shipErr; askShip(); return [e ? e+" Tap Send to try again, or choose another option." : "Getting the shipping price. Tap Send again in a moment.", "how"]; }
+  }
+  return null;
+ };
+ const bad = problem(), err = bad ? bad[0] : "";
  $("err").textContent = err; $("err2").textContent = err; $("err2").hidden = !err;
- if(err){ const f = !L.length ? $("menu") : !nm ? $("nm") : ph.replace(/\D/g,"").length<10 ? $("ph") : $("ad"); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.focus && f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
+ if(bad){ const f = $(bad[1]); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
  // Same customer, same jars, already sent from this phone in the last 24 hours (e.g. after a page reload):
  // ask once before logging a second order. A second tap on Send places it as a new order.
  const dupKey = ph.replace(/\D/g,"").slice(-10)+"|"+L.map(l=>l.t).sort().join(";");
@@ -207,14 +321,15 @@ $("go").addEventListener("click",()=>{
  const d = new Date();
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
- dueStr = String(tot); const zn = pay==="Zelle" ? $("zn").value.trim() : "";
- const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Total: $${tot}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how==="Local delivery"?`Delivery: ${ad}`:"Pickup", `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
- $("oid").textContent = oid; $("dtot").textContent = "$"+dueStr;
+ dueStr = money(tot); const zn = pay==="Zelle" ? $("zn").value.trim() : "";
+ const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Jars total: $${money(jars)}`, fee?`${how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName()}: Free`, `Total: $${money(tot)}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how===LOCAL?`Delivery: ${ad}`:how===SHIPPED?`Ship to: ${ad}`:how, `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
+ $("oid").textContent = oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = summary(L,jars,fee,tot);
  $("venmoBox").hidden = pay!=="Venmo"; $("zelleBox").hidden = pay!=="Zelle";
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+oid)}`;
  $("done").hidden = false;
  const a = document.createElement("a");
- try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
+ try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt, src:window.asees?asees.src:""})}).catch(()=>{}); } catch(e) {}
+ if(window.asees) asees.sent();
  remember(dupKey);
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener"; $("walink").href = a.href;
  lastWa = a.href;
@@ -230,6 +345,8 @@ $("ca").addEventListener("click",e=>copy(dueStr,e.currentTarget));
 render();
 }
 </script>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:18px 0 8px">Form version 16-Dec 3:08 PM</p>
+<p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 22-Dec</p>
+<script src="track.js"></script>
 </body>
 </html>
