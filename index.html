@@ -105,12 +105,22 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <style>
 .total{position:sticky;bottom:0;background:var(--grn);color:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .total strong{font:italic 700 28px Fraunces,Georgia,serif}
+.sum{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.sum th,.sum td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
+.sum td{text-align:right;white-space:nowrap;padding-left:14px}
+.sum .sub th,.sum .sub td{font-weight:700}
+.sum small{font-weight:400}
+.sum .all th,.sum .all td{border-bottom:0;font-weight:700;font-size:20px;color:var(--chi)}
 .btn{border:0;border-radius:10px;padding:0 18px;font-weight:600;background:#fff;color:var(--grn)}
 #err{color:var(--chi);font-weight:600;min-height:1.5em}
 </style>
+<section id="sumBox" hidden>
+<h2>Your order</h2>
+<table class="sum" id="sum"></table>
+</section>
 <p id="err" role="alert"></p>
 <div class="total">
-<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small></div>
+<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small><br><small id="split"></small></div>
 <p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
 </div>
@@ -126,6 +136,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <section id="done" hidden>
 <h2>Step 2: pay</h2>
 <p class="due" id="dtot"></p>
+<table class="sum" id="dsum" style="margin-bottom:12px"></table>
 <p>Order <b id="oid"></b>. No note or memo needed, we match your payment automatically.</p>
 <div id="venmoBox" hidden>
 <a class="pbtn" id="vlink" href="#">Pay with Venmo</a>
@@ -215,6 +226,14 @@ function charge(){
  if(how===LOCAL) return {v:LOCAL_FEE, t:LOCAL};
  return s ? {v:s.price, t:`Shipping (${s.service})`} : null;
 }
+// What the customer pays for getting the jars, in words. A shipping price that isn't in yet is never shown as free.
+const feeText = fee => fee ? "$"+money(fee.v) : $("how").value===SHIPPED ? "Price to come" : "Free";
+const feeName = () => ({[PICKUP]:"Pickup",[LOCAL]:"Delivery charge",[DROP]:"Drop-off",[SHIPPED]:"Shipping charge"})[$("how").value];
+function summary(L,jars,fee,tot){
+ const row = (c,a,b) => `<tr class="${c}"><th scope="row">${a}</th><td>${b}</td></tr>`;
+ const extra = $("how").value===LOCAL ? "<br><small>Local delivery, within 5 miles of Allendale</small>" : $("how").value===DROP ? "<br><small>Drop-off point (NY / CT)</small>" : fee ? `<br><small>${fee.t.replace(/[<>&]/g,"")}</small>` : "";
+ return L.map(l=>row("",l.t,"$"+money(l.v))).join("") + row("sub","Jars total","$"+money(jars)) + row("sub",feeName()+extra,feeText(fee)) + row("all",$("how").value===SHIPPED && !fee ? "Total before shipping" : "Total to pay","$"+money(tot));
+}
 function howMessage(){
  const how = $("how").value, s = validQuote();
  if(how===LOCAL) return `Local delivery is $${LOCAL_FEE}, within 5 miles of Allendale, NJ.`;
@@ -228,9 +247,11 @@ function render(){
  const L = lines(), jars = L.reduce((a,b)=>a+b.v,0), fee = L.length ? charge() : null;
  const tot = Math.round((jars+(fee?fee.v:0))*100)/100;
  $("tot").textContent = "$"+money(tot);
- $("cnt").textContent = L.length ? L.map(l=>l.t).join(", ") + (fee ? ` + $${money(fee.v)} ${$("how").value===LOCAL?"delivery":"shipping"}` : $("how").value===SHIPPED ? " + shipping" : "") : "No jars yet";
+ $("cnt").textContent = L.length ? L.map(l=>l.t).join(", ") : "No jars yet";
+ $("split").textContent = L.length ? `Jars $${money(jars)} + ${feeName().toLowerCase()} ${fee ? feeText(fee) : feeText(fee).toLowerCase()}` : "";
+ $("sumBox").hidden = !L.length; $("sum").innerHTML = L.length ? summary(L,jars,fee,tot) : "";
  $("howMsg").textContent = howMessage();
- return {L,tot,fee};
+ return {L,tot,fee,jars};
 }
 $("menu").addEventListener("click",e=>{
  const b = e.target.closest("button[data-k]"); if(!b) return;
@@ -258,7 +279,7 @@ function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" :
 $("go").addEventListener("click",()=>{
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
  if(sent && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
- const {L,tot,fee} = render();
+ const {L,tot,fee,jars} = render();
  const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, nt=$("nt").value.trim();
  const ad = how===LOCAL ? `${$("ad").value.trim()}, ${$("dz").value.trim()}`
   : how===SHIPPED ? `${$("sa").value.trim()}, ${$("sc").value.trim()}, ${$("ss").value} ${$("sz").value.trim()}` : "";
@@ -299,8 +320,8 @@ $("go").addEventListener("click",()=>{
  oid = "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
  const pay=$("pay").value;
  dueStr = money(tot); const zn = pay==="Zelle" ? $("zn").value.trim() : "";
- const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), fee?`${fee.t}: $${money(fee.v)}`:"", `Total: $${money(tot)}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how===LOCAL?`Delivery: ${ad}`:how===SHIPPED?`Ship to: ${ad}`:how===DROP?`${DROP}: ${DROPOFF||"location to be confirmed"}`:how, `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
- $("oid").textContent = oid; $("dtot").textContent = "$"+dueStr;
+ const msg = [`New ASEES order ${oid}`, ...L.map(l=>`- ${l.t} = $${l.v}`), `Jars total: $${money(jars)}`, fee?`${how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName()}: Free`, `Total: $${money(tot)}`, `Name: ${nm}`, `WhatsApp: ${ph}`, how===LOCAL?`Delivery: ${ad}`:how===SHIPPED?`Ship to: ${ad}`:how===DROP?`${DROP}: ${DROPOFF||"location to be confirmed"}`:how, `Paying by: ${pay}`, nt?`Notes: ${nt}`:""].filter(Boolean).join("\n");
+ $("oid").textContent = oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = summary(L,jars,fee,tot);
  $("venmoBox").hidden = pay!=="Venmo"; $("zelleBox").hidden = pay!=="Zelle";
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+oid)}`;
  $("done").hidden = false;

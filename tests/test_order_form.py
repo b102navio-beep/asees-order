@@ -186,7 +186,7 @@ def test_zelle_pickup_order(form):
     msg = form.wa_message()
     assert form.whatsapp[0].startswith("https://wa.me/12018035576?text=")
     for want in (f"New ASEES order {d['oid']}", "- 2 x Nimbu Mirch 8 oz = $24", "- 1 x Sardi ka Magic 12 oz = $16",
-                 "Total: $40", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell"):
+                 "Total: $40", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell", "Jars total: $40", "Pickup: Free"):
         assert want in msg
     p = form.page
     assert p.is_visible("#done") and p.inner_text("#dtot") == "$40" and p.inner_text("#oid") == d["oid"]
@@ -203,7 +203,7 @@ def test_venmo_delivery_order(form):
     form.send()
     d = form.posts[0]
     assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19, "Venmo", "", "Local delivery", "5 Test Lane, Allendale, 07401")
-    for want in ("Local delivery: $7", "Total: $19", "Delivery: 5 Test Lane, Allendale, 07401"):
+    for want in ("Jars total: $12", "Delivery charge: $7", "Total: $19", "Delivery: 5 Test Lane, Allendale, 07401"):
         assert want in form.wa_message()
     v = urlparse(form.page.get_attribute("#vlink", "href")); q = parse_qs(v.query)
     assert v.netloc == "venmo.com" and v.path == "/u/Geetu-A"
@@ -333,7 +333,7 @@ def test_ways_to_get_the_jars(form):
     form.add(NIMBU)
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
     p.select_option("#how", "Local delivery")
-    assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz + $7 delivery")
+    assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz")
     assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#dz")
     p.select_option("#how", "Drop-off point (NY / CT)")
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
@@ -408,7 +408,7 @@ def ship(request, browser):
 def test_shipped_order_adds_the_live_price(ship):
     f = ship()
     f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao", pay="Venmo")
-    assert f.bar() == ("$50.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz + $10.83 shipping")
+    assert f.bar() == ("$50.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
     assert f.quotes == [{"action": "shipQuote", "items": "2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz",
                          "city": "Rye", "state": "NY", "zip": "10580"}], "one request, with no name, phone or street"
     f.send()
@@ -456,3 +456,37 @@ def test_ship_address_is_required(ship, field, value, msg):
     f.add(NIMBU); f.ship_to(); f.page.fill("#" + field, value); f.send()
     assert f.page.inner_text("#err2") == msg and f.posts == []
     assert f.page.evaluate("document.activeElement.id") == field
+
+
+# ---------- Amit: jars, delivery charge and total each shown clearly ----------
+
+def rows(form, table):
+    return [[" ".join(c.split()) for c in r.locator("th,td").all_inner_texts()] for r in form.page.locator(f"{table} tr").all()]
+
+
+def test_charges_are_shown_separately_before_and_after_send(form):
+    p = form.page
+    assert not p.is_visible("#sumBox")
+    form.add(NIMBU, 2); form.add(SARDI)
+    form.details(how="Local delivery", address="5 Test Lane")
+    want = [["2 x Nimbu Mirch 8 oz", "$24"], ["1 x Sardi ka Magic 12 oz", "$16"], ["Jars total", "$40"],
+            ["Delivery charge Local delivery, within 5 miles of Allendale", "$7"], ["Total to pay", "$47"]]
+    assert rows(form, "#sum") == want
+    assert p.inner_text("#split") == "Jars $40 + delivery charge $7"
+    form.send()
+    assert rows(form, "#dsum") == want and p.inner_text("#dtot") == "$47" and form.posts[0]["total"] == 47
+
+
+@pytest.mark.parametrize("how,name", [("Pickup", "Pickup"), ("Drop-off point (NY / CT)", "Drop-off")])
+def test_no_charge_says_free(form, how, name):
+    form.add(HARI); form.page.select_option("#how", how)
+    got = rows(form, "#sum")
+    assert got[1] == ["Jars total", "$12"] and got[2][0].startswith(name) and got[2][1] == "Free" and got[3] == ["Total to pay", "$12"]
+
+
+def test_shipping_is_never_shown_as_free_before_the_price_is_in(ship):
+    f = ship()
+    f.add(NIMBU); f.page.select_option("#how", "Ship to me")
+    assert rows(f, "#sum")[2:] == [["Shipping charge", "Price to come"], ["Total before shipping", "$12"]]
+    f.ship_to()
+    assert rows(f, "#sum")[2:] == [["Shipping charge Shipping (USPS Ground Advantage)", "$10.83"], ["Total to pay", "$22.83"]]
