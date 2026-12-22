@@ -326,7 +326,8 @@ $("go").addEventListener("click",()=>{
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+oid)}`;
  $("done").hidden = false;
  const a = document.createElement("a");
- try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt})}).catch(()=>{}); } catch(e) {}
+ try { fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body: JSON.stringify({oid, name:nm, phone:ph, items:L.map(l=>l.t).join("; "), jars:L.reduce((a,b)=>a+b.c,0), total:tot, due:dueStr, zelleName:zn, how, address:ad, pay, notes:nt, src:window.asees?asees.src:""})}).catch(()=>{}); } catch(e) {}
+ if(window.asees) asees.sent();
  remember(dupKey);
  a.href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`; a.target="_blank"; a.rel="noopener"; $("walink").href = a.href;
  lastWa = a.href;
@@ -342,6 +343,8 @@ $("ca").addEventListener("click",e=>copy(dueStr,e.currentTarget));
 render();
 }
 </script>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:18px 0 8px">Form version 22-Dec</p>
+<p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 22-Dec</p>
+<script src="track.js"></script>
 </body>
 </html>

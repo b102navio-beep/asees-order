@@ -38,15 +38,19 @@ def browser():
 class Form:
     """Page object for the order form, with the order log and WhatsApp stubbed."""
 
-    def __init__(self, browser, device, log_status=200):
+    def __init__(self, browser, device, log_status=200, query=""):
         self.ctx = browser.new_context(**DEVICES[device])
         self.page = self.ctx.new_page()
         self.mobile = DEVICES[device].get("has_touch", False)
-        self.posts, self.whatsapp, self.errors = [], [], []
+        self.posts, self.visits, self.whatsapp, self.errors = [], [], [], []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
 
         def log(route):
-            self.posts.append(json.loads(route.request.post_data))
+            body = json.loads(route.request.post_data)
+            if body.get("action") == "visit":
+                self.visits.append(body)
+                return route.fulfill(status=200, body="ok")
+            self.posts.append(body)
             if log_status == 0:
                 route.abort()
             else:
@@ -54,7 +58,7 @@ class Form:
 
         self.page.route("**/macros/**", log)
         self.ctx.route("https://wa.me/**", lambda r: (self.whatsapp.append(r.request.url), r.fulfill(status=200, body="wa")))
-        self.page.goto(URL)
+        self.page.goto(URL + query)
         self.page.wait_for_load_state("networkidle")
 
     def tap(self, sel):
@@ -367,6 +371,8 @@ class ShipForm(Form):
 
         def log(route):
             body = json.loads(route.request.post_data)
+            if body.get("action") == "visit":
+                return route.fulfill(status=200, body="ok")
             if body.get("action") != "shipQuote":
                 self.posts.append(body)
                 return route.fulfill(status=200, body="ok")
@@ -490,3 +496,60 @@ def test_shipping_is_never_shown_as_free_before_the_price_is_in(ship):
     assert rows(f, "#sum")[2:] == [["Shipping charge", "Price to come"], ["Total before shipping", "$12"]]
     f.ship_to()
     assert rows(f, "#sum")[2:] == [["Shipping charge Shipping (USPS Ground Advantage)", "$10.83"], ["Total to pay", "$22.83"]]
+
+
+# ---------- visit counting (track.js) ----------
+
+@pytest.fixture(params=list(DEVICES))
+def opened(request, browser):
+    made = []
+
+    def make(query):
+        made.append(Form(browser, request.param, query=query))
+        return made[-1]
+
+    yield make
+    for f in made:
+        assert not f.errors
+        f.ctx.close()
+
+
+@pytest.mark.parametrize("query,src", [("", "direct"), ("?from=wa", "wa"), ("?from=IG", "ig"), ("?from=p-7k2m9x", "p-7k2m9x"),
+                                       ("?from=%3Cb%3Ex", "direct"), ("?from=" + "a" * 30, "direct")])
+def test_link_source_is_counted_once_and_saved_with_the_order(opened, query, src):
+    f = opened(query)
+    assert f.visits == [{"action": "visit", "page": "form", "src": src}]
+    f.page.goto(URL); f.page.wait_for_load_state("networkidle")   # same visit, link code gone from the address
+    assert len(f.visits) == 1
+    f.add(NIMBU); f.details(); f.send()
+    assert f.posts[0]["src"] == src
+
+
+def test_owner_link_stops_counting_that_device(opened):
+    f = opened("?from=owner")
+    f.page.goto(URL + "?from=wa"); f.page.wait_for_load_state("networkidle")
+    assert f.visits == []
+
+
+def test_typing_without_sending_sends_nothing(opened):
+    f = opened("?from=wa")
+    f.add(NIMBU); f.details(name="Asha Rao")
+    assert f.posts == [] and "Asha" not in json.dumps(f.visits) and len(f.visits) == 1
+    assert "only when you tap Send" in f.page.inner_text("#trackNote")
+
+
+def test_google_gets_no_personal_code(browser):
+    """With an Analytics id set, Google sees "personal", never the code in the link."""
+    from pathlib import Path
+    js = (Path(__file__).resolve().parent.parent / "track.js").read_text()
+    assert js.count('const GA_ID = "') == 1
+    import re
+    js = re.sub(r'const GA_ID = "[^"]*"', 'const GA_ID = "G-TEST"', js)
+    ctx = browser.new_context(); page = ctx.new_page()
+    page.route(lambda u: u.startswith("http"), lambda r: r.fulfill(status=200, body=""))
+    page.route("**/track.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=js))
+    page.goto(URL + "?from=p-7k2m9x"); page.wait_for_timeout(300)
+    layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
+    assert "utm_source=personal" in layer and "7k2m9x" not in layer
+    assert "Google Analytics" in page.inner_text("#trackNote")
+    ctx.close()

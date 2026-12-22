@@ -151,7 +151,8 @@ footer{{font-size:.85rem;color:var(--mute);text-align:center;padding:18px;border
 <div class="others">{others}</div>
 </section>
 </main>
-<footer>© 2026 Asees Foods LLC · A blessing in every jar</footer>
+<footer>© 2026 Asees Foods LLC · A blessing in every jar<br><span id="trackNote"></span></footer>
+<script src="/track.js"></script>
 <script>
 (function(){{
 var NAMES={names};
