@@ -153,7 +153,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p class="note">In Zelle, send the amount above. No memo needed.</p>
 </div>
 <a class="pbtn" id="walink" href="#" target="_blank" rel="noopener" style="background:#1f8f4e">Send order on WhatsApp</a>
-<p class="note">Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (201) 803-5576.</p>
+<p class="note">Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (551) 297-6601.</p>
 </section>
 </main>
 
@@ -161,7 +161,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 {
 const VENMO = "Geetu-A";     // Venmo username, without @ (empty = Venmo hidden)
 const ZELLE = "aseesfoods";  // ASEES FOODS LLC Zelle tag
-const WA = "12018035576";
+const WA = "15512976601";
 const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
 const ITEMS = [
  {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",p:{"8 oz":12}},
@@ -238,7 +238,7 @@ function howMessage(){
  if(how===LOCAL) return `Local delivery is $${LOCAL_FEE}, within 5 miles of Allendale, NJ.`;
  if(how===DROP) return "For customers in New York and Connecticut. We'll message you on WhatsApp to arrange it.";
  if(how!==SHIPPED) return "";
- if(jarCount()>SHIP_MAX) return `We ship up to ${SHIP_MAX} jars per order. For more, message us on WhatsApp at +1 (201) 803-5576.`;
+ if(jarCount()>SHIP_MAX) return `We ship up to ${SHIP_MAX} jars per order. For more, message us on WhatsApp at +1 (551) 297-6601.`;
  if(jarCount() && s) return `Shipping: $${money(s.price)} by ${s.service}.`;
  return asking ? "Getting the shipping price..." : shipErr || "Add your jars, city, state and ZIP code to see the shipping price.";
 }

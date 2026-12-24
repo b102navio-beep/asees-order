@@ -188,7 +188,7 @@ def test_zelle_pickup_order(form):
     assert (d["items"], d["jars"], d["total"], d["due"]) == ("2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz", 3, 42, "42")
     assert (d["pay"], d["zelleName"], d["how"], d["notes"]) == ("Zelle", "ASHA R", "Pickup", "Ring bell")
     msg = form.wa_message()
-    assert form.whatsapp[0].startswith("https://wa.me/12018035576?text=")
+    assert form.whatsapp[0].startswith("https://wa.me/15512976601?text=")
     for want in (f"New ASEES order {d['oid']}", "- 2 x Nimbu Mirch 8 oz = $24", "- 1 x Sardi ka Magic 12 oz = $18",
                  "Total: $42", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell", "Jars total: $42", "Pickup: Free"):
         assert want in msg
