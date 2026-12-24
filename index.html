@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Asees Foods – Order</title>
 <meta property="og:title" content="Asees Foods – Order">
-<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles. Order on WhatsApp, pay by Zelle or Venmo.">
+<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles, and OG Masala sauce. Order on WhatsApp, pay by Zelle or Venmo.">
 <meta property="og:image" content="https://order.aseesfoodsllc.com/og.jpg">
 <meta property="og:url" content="https://order.aseesfoodsllc.com/">
 <meta property="og:type" content="website">
@@ -47,7 +47,7 @@ h2{font-size:26px;margin-bottom:12px}
 .item small{display:block;color:var(--grn);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .sizes{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
 .sz{display:flex;align-items:center;gap:8px}
-.sz span{width:78px}
+.sz span{min-width:78px}
 .qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .qty button{width:44px;border:0;background:transparent;color:var(--ink);font-size:20px}
 .qty output{width:30px;text-align:center;font-weight:600}
@@ -58,9 +58,9 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </style>
 <main class="wrap">
 <section>
-<h2>Pickles</h2>
+<h2>Pickles and sauce</h2>
 <div id="menu"></div>
-<p class="note">Refrigerated pickles. Keep cold once you get them.</p>
+<p class="note">Keep everything refrigerated once you get it.</p>
 </section>
 
 <section>
@@ -166,8 +166,11 @@ const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsI
 const ITEMS = [
  {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",p:{"8 oz":12}},
  {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",p:{"12 oz":18}},
- {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",p:{"8 oz":12}}
+ {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",p:{"8 oz":12}},
+ {n:"OG Masala",d:"Mild masala sauce",i:"masala.jpg",p:{"6 oz (set of 2)":18,"12 oz":16}}
 ];
+// A size sold as "(set of 2)" is one line and one price, but two jars. Keep names, prices and sets in step with SHOPIFY_ITEMS in ShopifySync.gs.
+const jarsIn = s => Number((s.match(/set of (\d+)/)||[0,1])[1]);
 // Local delivery: flat fee, ZIP codes whose centre is within 5 miles (straight line) of Allendale, NJ 07401.
 const LOCAL_FEE = 7;
 const LOCAL_ZIPS = ["07401","07417","07423","07430","07432","07446","07450","07451","07452","07458","07463","07481","07656","07676","07677"];
@@ -189,7 +192,7 @@ $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}" al
 $("pay").innerHTML = (VENMO ? ["Zelle","Venmo"] : ["Zelle"]).map(p=>`<option>${p}</option>`).join("");
 
 function lines(){
- return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v}});
+ return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v*jarsIn(s)}});
 }
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
@@ -346,7 +349,7 @@ render();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 23-Dec</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 24-Dec</p>
 <script src="track.js"></script>
 </body>
 </html>
