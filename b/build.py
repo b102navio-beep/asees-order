@@ -142,7 +142,7 @@ footer{{font-size:.85rem;color:var(--mute);text-align:center;padding:18px;border
 <section class="contact">
 <h2>Questions about your jar?</h2>
 <p>We'd love to hear from you. Tell us your lot code and we can look up your batch.</p>
-<p>Email <a href="mailto:orders@aseesfoodsllc.com">orders@aseesfoodsllc.com</a><br>WhatsApp <a href="https://wa.me/12018035576">201-803-5576</a></p>
+<p>Email <a href="mailto:orders@aseesfoodsllc.com">orders@aseesfoodsllc.com</a><br>WhatsApp <a href="https://wa.me/15512976601">551-297-6601</a></p>
 <p style="color:var(--mute)">Made by ASEES Foods LLC, Englewood, NJ 07631</p>
 </section>
 
