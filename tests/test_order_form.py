@@ -25,6 +25,7 @@ DEVICES = {
 }
 
 NIMBU, SARDI, HARI = "0|8 oz", "1|12 oz", "2|8 oz"
+OG_SET, OG_12 = "3|6 oz (set of 2)", "3|12 oz"
 
 
 @pytest.fixture(scope="session")
@@ -109,11 +110,12 @@ def form(request, browser):
 
 def test_page_loads_with_menu_prices_images(form):
     p = form.page
-    assert p.locator(".item").count() == 3
+    assert p.locator(".item").count() == 4
     txt = p.inner_text("#menu")
-    for want in ("Nimbu Mirch", "8 oz · $12", "Sardi ka Magic", "12 oz · $18", "Hari Mirch"):
+    for want in ("Nimbu Mirch", "8 oz · $12", "Sardi ka Magic", "12 oz · $18", "Hari Mirch",
+                 "OG Masala", "6 oz (set of 2) · $18", "12 oz · $16"):
         assert want in txt
-    assert "OG Masala" not in txt and "10 oz" not in txt
+    assert "10 oz" not in txt and "6 oz · " not in txt, "6 oz is sold only as a set of two"
     p.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')")
     p.wait_for_timeout(800)
     broken = p.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src)")
@@ -139,7 +141,9 @@ def test_cart_totals_and_items_in_bar(form):
 
 @pytest.mark.parametrize("key,label,price", [(NIMBU, "1 x Nimbu Mirch 8 oz", "$12"),
                                              (SARDI, "1 x Sardi ka Magic 12 oz", "$18"),
-                                             (HARI, "1 x Hari Mirch 8 oz", "$12")])
+                                             (HARI, "1 x Hari Mirch 8 oz", "$12"),
+                                             (OG_SET, "1 x OG Masala 6 oz (set of 2)", "$18"),
+                                             (OG_12, "1 x OG Masala 12 oz", "$16")])
 def test_each_plus_button_adds_its_own_product(form, key, label, price):
     form.add(key)
     assert form.bar() == (price, label)
@@ -224,6 +228,13 @@ def test_special_characters_survive(form):
     assert "Name: Rhea D'Souza & Co" in msg and 'Notes: Gate code #12 "back" 🙏' in msg
 
 
+def test_og_masala_set_is_one_price_and_two_jars(form):
+    form.add(OG_SET, 2); form.add(OG_12); form.details(); form.send()
+    d = form.posts[0]
+    assert (d["items"], d["jars"], d["total"]) == ("2 x OG Masala 6 oz (set of 2); 1 x OG Masala 12 oz", 5, 52)
+    assert "- 2 x OG Masala 6 oz (set of 2) = $36" in form.wa_message()
+
+
 # ---------- the problems seen in real use ----------
 
 def test_tapping_send_again_never_creates_a_second_order(form):
@@ -290,7 +301,7 @@ def test_taps_on_plus_buttons_never_hit_another_product(form):
         pytest.skip("phone layout only")
     p = form.page
     vh = p.evaluate("innerHeight")
-    for key in (NIMBU, SARDI, HARI):
+    for key in (NIMBU, SARDI, HARI, OG_SET, OG_12):
         for y in range(int(vh * 0.25), vh - 5, 50):
             p.evaluate(f"""(()=>{{const b=document.querySelector('button[data-k="{key}"][data-d="1"]');
                 const r=b.getBoundingClientRect(); scrollBy(0, r.top + r.height/2 - {y});}})()""")
@@ -453,6 +464,14 @@ def test_more_than_three_jars_cannot_ship(ship):
     f = ship()
     f.add(NIMBU, 4); f.ship_to(); f.send()
     assert "up to 3 jars" in f.page.inner_text("#err2") and f.posts == [] and f.quotes == []
+
+
+def test_a_set_counts_as_two_jars_for_shipping(ship):
+    f = ship()
+    f.add(OG_SET); f.add(NIMBU); f.ship_to()
+    assert f.bar()[0] == "$40.83" and f.quotes[0]["items"] == "1 x OG Masala 6 oz (set of 2); 1 x Nimbu Mirch 8 oz"
+    f.add(NIMBU); f.send()
+    assert "up to 3 jars" in f.page.inner_text("#err2") and f.posts == [] and len(f.quotes) == 1
 
 
 @pytest.mark.parametrize("field,value,msg", [("sa", "", "Enter your street address."), ("sc", "", "Enter your city."),
