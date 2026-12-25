@@ -749,3 +749,50 @@ def test_keyboard_stays_on_the_add_ons(browser):
     f.page.focus("#addons button"); f.page.keyboard.press("Enter"); f.page.wait_for_timeout(100)
     assert f.page.evaluate("document.activeElement.parentElement.id") == "addons"
     f.close()
+
+
+# ---- card payments, off for customers until CARD_ON is true
+
+def test_card_is_hidden_from_customers(form):
+    assert "card" not in form.page.inner_text("#pay").lower()
+    assert not form.page.is_visible("#ways") and not form.page.is_visible("#cardWhy")
+    assert "card" not in form.page.inner_text("#menu").lower()
+
+
+def card_form(ship, reply):
+    f = ship(USPS)
+    p = f.page
+    p.set_default_timeout(8000)
+    p.route("**/macros/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(reply),
+            headers={"Access-Control-Allow-Origin": "*"}) if "cardLink" in r.request.post_data else r.fallback())
+    p.goto(URL + "?cardtest=1")
+    f.add(HARI, 2)
+    f.add(SARDI)
+    p.fill("#nm", "Test Customer"); p.fill("#ph", "(914) 555-0100")
+    p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580")
+    p.wait_for_function("document.querySelector('#other').textContent.includes('54.41')")
+    return f
+
+
+def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship):
+    f = card_form(ship, {"ok": True, "url": "https://www.aseesfoodsllc.com/1/invoices/x"})
+    assert "$12 Zelle" in f.page.inner_text("#menu") and "$12.36 card" in f.page.inner_text("#menu")
+    ways = f.page.inner_text("#ways")
+    assert "$52.83" in ways and "$54.41" in ways
+    assert "3% higher" in f.page.inner_text("#cardWhy")
+    f.page.check("#ways input[value^=Credit]")
+    assert "54.41" in f.page.inner_text("#tot") and "52.83" in f.page.inner_text("#other")
+    assert "secured by Shopify" in f.page.inner_text("#cardBox")
+    f.send()
+    f.page.wait_for_selector("#clink", state="visible")
+    assert f.page.inner_text("#clink") == "Pay $54.41 by card"
+    assert "$54.41" in f.wa_message() and not f.page.is_visible("#paid")
+
+
+@pytest.mark.parametrize("reply", [{"ok": False}, {"ok": True, "url": "https://aseesfoodsllc.com.evil.test/x"}])
+def test_card_page_down_keeps_the_order(ship, reply):
+    f = card_form(ship, reply)
+    f.page.check("#ways input[value^=Credit]")
+    f.send()
+    f.page.wait_for_function("document.querySelector('#cardMsg').textContent.includes('payment link on WhatsApp')")
+    assert not f.page.is_visible("#clink")

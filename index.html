@@ -35,7 +35,7 @@ header img{display:block;width:min(420px,100%);height:auto;margin:0 auto}
 <header><div class="wrap">
 <h1><img src="logo.png" alt="Asees Foods — A blessing in every jar" width="900" height="281"></h1>
 </div></header>
-<div class="band"><b>ORDER FORM</b><br><span>Pick your jars, send the order on WhatsApp, then pay by Zelle or Venmo.</span></div>
+<div class="band"><b>ORDER FORM</b><br><span>Pick your jars, send the order on WhatsApp, then pay by <span id="bandPay">Zelle or Venmo</span>.</span></div>
 <style>
 .trust{list-style:none;margin:0 auto;padding:14px 18px 10px;max-width:760px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:13px;line-height:1.35;font-weight:600}
 .trust svg{display:block;width:26px;height:26px;margin:0 auto 4px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -80,6 +80,21 @@ label{display:block;font-weight:600;margin:12px 0 4px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 14px}
 .note{color:var(--mute);font-size:14px}
+[hidden]{display:none!important}
+.item .two{font:700 15px Montserrat,system-ui,sans-serif;color:var(--ink)}
+#ways{border:0;margin:12px 0 0;padding:0}
+#ways legend{font-weight:600;padding:0;margin-bottom:4px}
+#ways label{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+#ways label:has(:checked){border-color:var(--grn);background:#eef4ee;box-shadow:inset 0 0 0 1px var(--grn)}
+#ways input{width:20px;height:20px;margin:0;accent-color:var(--grn)}
+#ways strong{margin-left:auto}
+#cardBox{border:2px solid var(--tur);border-radius:12px;padding:12px;margin:10px 0}
+#cardWhy{margin:10px 0 0;font-weight:600}
+#cardBox .safe{margin:0}
+#other{display:block;margin-top:4px}
+.safe{display:flex;gap:10px;margin:12px 0 0;font-size:14px}
+.safe svg{flex:none;width:26px;height:26px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linejoin:round}
+.safe a{color:inherit}
 </style>
 <main class="wrap">
 <section>
@@ -114,8 +129,13 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <div><label for="sz">ZIP code</label><input id="sz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
 </div>
 </div>
-<label for="pay">Pay with</label>
+<label for="pay" id="payLabel">Pay with</label>
 <select id="pay"></select>
+<fieldset id="ways" hidden><legend>Pay with</legend></fieldset>
+<p id="cardWhy" role="status" hidden></p>
+<div id="cardBox" hidden>
+<p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>You enter your card on Shopify's checkout page. We never see your card number.</span></p>
+</div>
 <div id="zPre" hidden style="margin:10px 0;padding:12px;border:2px solid var(--tur);border-radius:12px">
 <p style="margin:0 0 8px"><b>Zelle to ASEES FOODS LLC</b>, Zelle tag <b>aseesfoods</b>. Scan in your bank's app:</p>
 <img src="zelle.png" alt="Zelle QR code to pay ASEES FOODS LLC" width="600" height="673" style="display:block;width:min(180px,60%);height:auto">
@@ -146,7 +166,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </section>
 <p id="err" role="alert"></p>
 <div class="total">
-<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small><br><small id="split"></small></div>
+<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small><br><small id="split"></small><b id="other" hidden></b></div>
 <p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
 </div>
@@ -178,6 +198,11 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <button class="pbtn alt" id="cz" type="button">Copy Zelle tag</button>
 <button class="pbtn alt" id="ca" type="button">Copy amount</button>
 <p class="note">In Zelle, send the amount above. No memo needed.</p>
+</div>
+<div id="cardPay" hidden>
+<a class="pbtn alt" id="clink" href="#" target="_blank" rel="noopener" hidden></a>
+<p id="cardMsg" role="status" style="margin:8px 0 0"></p>
+<p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b></span></p>
 </div>
 <a class="pbtn" id="walink" href="#" target="_blank" rel="noopener" style="background:#1f8f4e">Send order on WhatsApp</a>
 <p class="note">Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (551) 297-6601.</p>
@@ -225,9 +250,19 @@ const zipFits = (state,zip) => SHIP_ZIPS[state].split(",").some(r=>{ const [a,b]
 // Dates shown to customers: working days to pack an order, then the carrier's working days on the road.
 const PACK_DAYS = 3, ROAD_DAYS = [2,5];
 // The offer shown before an order is sent: the first one the customer doesn't have yet, at full price.
+// Paying by card (Shopify checkout). false = customers don't see it; opening the page with ?cardtest=1 shows it for testing.
+// Card and Zelle prices are always shown side by side, on every item and total, and card orders are billed at the card
+// price with no separate fee line: Visa and Mastercard ban added fees on debit cards, and New York wants the full card price shown.
+const CARD_ON = false, CARD_PCT = 3;
+const CARD = "Credit or debit card";
+const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
+const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
+const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
 const OFFER = ["1|12 oz","2|8 oz","0|8 oz"];
 const itemName = k => { const [i,s] = k.split("|"); return `${ITEMS[i].n} ${s}`; };
 const itemPrice = k => { const [i,s] = k.split("|"); return ITEMS[i].p[s]; };
+const byCard = () => TAKES_CARD && $("pay").value===CARD;
+const bothPrices = v => TAKES_CARD ? `$${money(v)} (card $${money(cardPrice(v))})` : `$${money(v)}`;
 // offerStep: "" (closed), "ask", "price" (waiting for the new shipping price), "ready" or "failed".
 let offerKey = "", offerStep = "", offered = false, quoteBefore = null;
 const HEARD = ["Friend or family","WhatsApp","Instagram","Google","Other"];
@@ -239,15 +274,14 @@ const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
 const packName = (s,n) => `${n} ${jarsIn(s)>1 ? "set" : "jar"}${n>1 ? "s" : ""}`;
 
 $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}" alt="${it.n} label" width="800" height="425" loading="lazy"><b>${it.n}</b><small>${it.d}</small><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul><div class="sizes">${
- Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · $${it.p[s]}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack" role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${it.p[s]*n}</b></button>`).join("")}</div></div>`).join("")
+ Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · ${TAKES_CARD ? `<b class="two">$${it.p[s]}</b> Zelle · <b class="two">$${money(cardPrice(it.p[s]))}</b> card` : `$${it.p[s]}`}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack" role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${it.p[s]*n}</b>${TAKES_CARD ? `<b>card $${money(cardPrice(it.p[s])*n)}</b>` : ""}</button>`).join("")}</div></div>`).join("")
 }</div></div>`).join("");
 
-$("pay").innerHTML = (VENMO ? ["Zelle","Venmo"] : ["Zelle"]).map(p=>`<option>${p}</option>`).join("");
+$("pay").innerHTML = ["Zelle", ...(VENMO?["Venmo"]:[]), ...(TAKES_CARD?[CARD]:[])].map(p=>`<option>${p}</option>`).join("");
 
-function lines(){
- return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v*jarsIn(s)}});
+function lines(card = byCard()){
+ return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:Math.round(v*(card?cardPrice(ITEMS[i].p[s]):ITEMS[i].p[s])*100)/100,c:v*jarsIn(s)}});
 }
-const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
 const jarCount = () => lines().reduce((a,b)=>a+b.c,0);
 // The live quote from Shopify. It only counts for the exact jars, city, state and ZIP it was made for.
@@ -276,10 +310,10 @@ function shipSoon(){
  const k = $("how").value+shipKey(); if(k===lastKey) return; lastKey = k;
  shipErr = ""; clearTimeout(shipTimer); shipTimer = setTimeout(askShip, 600); render(); }
 // What getting the jars to the customer adds: {v: dollars, t: name on the order}, or null when free or not known yet.
-function charge(){
- const how = $("how").value, s = how===SHIPPED ? validQuote() : null;
- if(how===LOCAL) return {v:LOCAL_FEE, t:LOCAL};
- return s ? {v:s.price, t:`Shipping (${s.service})`} : null;
+function charge(card = byCard()){
+ const at = v => card ? cardPrice(v) : v, how = $("how").value, s = how===SHIPPED ? validQuote() : null;
+ if(how===LOCAL) return {v:at(LOCAL_FEE), t:LOCAL};
+ return s ? {v:at(s.price), t:`Shipping (${s.service})`} : null;
 }
 // What the customer pays for getting the jars, in words. A shipping price that isn't in yet is never shown as free.
 const feeText = fee => fee && fee.v ? "$"+money(fee.v) : fee ? "Free" : $("how").value===SHIPPED ? "Price to come" : "Free";
@@ -308,14 +342,28 @@ const whenText = how => how===SHIPPED ? `Estimated arrival: ${workday(PACK_DAYS+
 const howMessage = () => `${howCost()} ${whenText($("how").value)}`.trim();
 function howCost(){
  const how = $("how").value, s = validQuote();
- if(how===LOCAL) return `Local delivery is $${LOCAL_FEE}, within 5 miles of Allendale, NJ.`;
+ if(how===LOCAL) return `Local delivery is ${bothPrices(LOCAL_FEE)}, within 5 miles of Allendale, NJ.`;
  if(how===DROP) return "Free drop-off for customers in New York and Connecticut.";
  if(how!==SHIPPED) return "Pickup is free.";
- if(jarCount() && s) return `Shipping: $${money(s.price)} by ${s.service}.`;
+ if(jarCount() && s) return `Shipping: ${bothPrices(s.price)} by ${s.service}.`;
  return asking ? "Getting the shipping price..." : shipErr || "Add your jars, city, state and ZIP code to see the shipping price.";
 }
+// The order's total for one way of paying.
+function totalFor(card){
+ const L = lines(card), fee = L.length ? charge(card) : null;
+ return Math.round((L.reduce((a,b)=>a+b.v,0)+(fee?fee.v:0))*100)/100;
+}
+// Both totals, on the ways to pay and in the bar at the bottom.
+function showWays(){
+ const plain = totalFor(false), card = totalFor(true);
+ document.querySelectorAll("#ways label").forEach(l=>{ const c = l.dataset.pay===CARD;
+  l.querySelector("strong").textContent = plain ? "$"+money(c?card:plain) : c ? `Card prices` : "Lowest price"; });
+ $("cardWhy").textContent = `Card prices are ${CARD_PCT}% higher, to cover what card companies charge us.` + (plain ? ` This order is $${money(card)} by card, or $${money(plain)} by Zelle.` : "");
+ $("other").hidden = !plain;
+ $("other").textContent = byCard() ? `By Zelle: $${money(plain)}` : `By card: $${money(card)}`;
+}
 function render(){
- const L = lines(), jars = L.reduce((a,b)=>a+b.v,0), fee = L.length ? charge() : null;
+ const L = lines(), jars = Math.round(L.reduce((a,b)=>a+b.v,0)*100)/100, fee = L.length ? charge() : null;
  const tot = Math.round((jars+(fee?fee.v:0))*100)/100;
  $("tot").textContent = "$"+money(tot);
  $("cnt").textContent = L.length ? L.map(l=>l.t).join(", ") : "No jars yet";
@@ -325,7 +373,8 @@ function render(){
  document.querySelectorAll(".pack button").forEach(b=>b.setAttribute("aria-pressed", String(q[b.dataset.k]===Number(b.dataset.n))));
  const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s]}))).filter(x=>!q[x.k]).slice(0,3);
  $("addBox").hidden = !L.length || !more.length;
- $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for $${x.p}">+ ${x.t} · $${x.p}</button>`).join("");
+ $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for ${bothPrices(x.p)}">+ ${x.t} · ${bothPrices(x.p)}</button>`).join("");
+ if(TAKES_CARD) showWays();
  if(offerStep==="price") offerPriced(jars,fee,tot);
  return {L,tot,fee,jars};
 }
@@ -345,7 +394,15 @@ function howChanged(){ $("addrBox").hidden = $("how").value!==LOCAL; $("shipBox"
 $("how").addEventListener("change",howChanged);
 ["sc","ss","sz"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev, shipSoon)));
 howChanged(); // show the boxes that go with the starting choice
-const znShow=()=>{$("znBox").hidden = $("zPre").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",znShow); znShow();
+const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",()=>{ znShow(); render(); });
+
+if(TAKES_CARD){
+ $("bandPay").textContent = "Zelle or card";
+ $("pay").hidden = true; $("payLabel").hidden = true; $("ways").hidden = false; $("cardWhy").hidden = false;
+ $("ways").insertAdjacentHTML("beforeend", [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value}</span><strong></strong></label>`).join(""));
+ $("ways").addEventListener("change",e=>{ $("pay").value = e.target.value; $("pay").dispatchEvent(new Event("change",{bubbles:true})); });
+}
+znShow();
 
 let oid = "", dueStr = "", lastWa = "", sent = false;
 let dupOk = "";
@@ -405,7 +462,7 @@ function sendOrder(){
  logOrder(o); showPay(o, summary(L,jars,fee,tot));
  if(window.asees) asees.sent();
  remember(dupKey);
- $("paid").hidden = false; $("paidMsg").textContent = "";
+ $("paid").hidden = pay===CARD; $("paidMsg").textContent = "";
  $("surveyBtns").hidden = false; $("surveyMsg").textContent = "";
  $("done").hidden = false;
  const a = document.createElement("a"); a.href = lastWa; a.target="_blank"; a.rel="noopener";
@@ -419,22 +476,34 @@ function newId(){
  const d = new Date();
  return "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
 }
-const post = body => fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body:JSON.stringify(body)});
+const post = (body, mode="no-cors") => fetch(LOG, {method:"POST", mode, keepalive:true, body:JSON.stringify(body)});
 function logOrder(o){
  return post({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:""}).then(()=>true, ()=>false);
 }
 // Fills the pay box and the WhatsApp message for one order.
 function showPay(o, table){
  const fee = o.fee;
- const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${l.v}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, `Name: ${o.name}`, `WhatsApp: ${o.phone}`, o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:o.how, `Paying by: ${o.pay}`, o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
+ const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, `Name: ${o.name}`, `WhatsApp: ${o.phone}`, o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:o.how, `Paying by: ${o.pay}`, o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
  dueStr = money(o.tot);
  $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
  $("ca").textContent = "Copy amount";
  $("venmoBox").hidden = o.pay!=="Venmo"; $("zelleBox").hidden = o.pay!=="Zelle";
+ $("cardPay").hidden = o.pay!==CARD;
+ if(o.pay===CARD) cardLink(o);
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+o.oid)}`;
  lastWa = $("walink").href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
 }
 
+// The Shopify payment page for one order. The sheet's script works out the price itself; the page only gets the link.
+function cardLink(o){
+ const go = $("clink"), msg = $("cardMsg");
+ go.hidden = true; msg.textContent = "Getting your secure payment page...";
+ post({action:"cardLink", oid:o.oid}, "cors").then(r=>r.json()).then(d=>{
+  if(oid!==o.oid) return;
+  if(!d || !d.ok || !/^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(d.url||"")) throw 0;
+  go.href = d.url; go.textContent = `Pay $${money(o.tot)} by card`; go.hidden = false; msg.textContent = "";
+ }).catch(()=>{ if(oid===o.oid) msg.textContent = "We couldn't open the card page. Your order is saved, and we'll send you a payment link on WhatsApp."; });
+}
 $("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
 
 // ---- one-tap offer, before the order is sent
@@ -442,8 +511,8 @@ function openOffer(){
  offerKey = OFFER.find(k=>!q[k]) || "";
  if(!offerKey || !$("offer").showModal) return false;
  offered = true; offerStep = "ask";
- $("offerText").textContent = `Want to add one ${itemName(offerKey)} for $${itemPrice(offerKey)}? It goes in the same order, so you pay once.`;
- offerButtons(`Yes, add it for $${itemPrice(offerKey)}`, "No, send my order");
+ $("offerText").textContent = `Want to add one ${itemName(offerKey)} for ${bothPrices(itemPrice(offerKey))}? It goes in the same order, so you pay once.`;
+ offerButtons(`Yes, add it for $${money(byCard()?cardPrice(itemPrice(offerKey)):itemPrice(offerKey))}`, "No, send my order");
  $("offer").showModal();
  return true;
 }
