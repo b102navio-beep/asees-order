@@ -65,6 +65,10 @@ h2{font-size:26px;margin-bottom:12px}
 .pack button[aria-pressed=true]{border-color:var(--grn);background:#eef4ee;box-shadow:inset 0 0 0 1px var(--grn)}
 .addons[hidden],.pbtn[hidden]{display:none!important}
 .addons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#offer{border:0;border-radius:14px;padding:20px;max-width:min(92vw,420px);color:var(--ink)}
+#offer::backdrop{background:rgba(0,0,0,.5)}
+#offer h2{margin-top:0}
+#offer .pbtn{width:100%}
 .addons button,.ask button{border:1px solid var(--grn);border-radius:10px;background:#fff;color:var(--grn);font-weight:600;font-size:14px;padding:6px 12px}
 .sizes{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
 .sz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 100%}
@@ -160,7 +164,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <h2 id="dhead" tabindex="-1">Step 2: pay</h2>
 <p class="due" id="dtot"></p>
 <table class="sum" id="dsum" style="margin-bottom:12px"></table>
-<p id="firstDue" hidden></p>
 <p>Order <b id="oid"></b>. No note or memo needed, we match your payment automatically.</p>
 <div id="venmoBox" hidden>
 <a class="pbtn" id="vlink" href="#">Pay with Venmo</a>
@@ -179,12 +182,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <a class="pbtn" id="walink" href="#" target="_blank" rel="noopener" style="background:#1f8f4e">Send order on WhatsApp</a>
 <p class="note">Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (551) 297-6601.</p>
 <button class="pbtn alt" id="paid" type="button">I've sent the payment</button>
-<div id="offer" class="ask" hidden>
-<h2 id="offerHead" tabindex="-1">Thank you!</h2>
-<p id="offerText"></p>
-<button id="offerYes" type="button"></button> <button id="offerNo" type="button">No, thanks</button>
-</div>
-<p id="offerMsg" role="status"></p>
+<p id="paidMsg" role="status"></p>
 <div id="survey" class="ask">
 <p style="margin-bottom:0;font-weight:600">One quick question: how did you hear about us?</p>
 <div class="addons" id="surveyBtns"></div>
@@ -192,6 +190,12 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </div>
 </section>
 </main>
+<dialog id="offer" aria-labelledby="offerHead">
+<h2 id="offerHead">Before you send</h2>
+<p id="offerText" role="status"></p>
+<button class="pbtn" id="offerYes" type="button"></button>
+<button class="pbtn alt" id="offerNo" type="button"></button>
+</dialog>
 
 <script>
 {
@@ -220,8 +224,12 @@ const SHIP_STATES = Object.keys(SHIP_ZIPS);
 const zipFits = (state,zip) => SHIP_ZIPS[state].split(",").some(r=>{ const [a,b] = r.split("-").map(Number), n = Number(zip.slice(0,3)); return n>=a && n<=b; });
 // Dates shown to customers: working days to pack an order, then the carrier's working days on the road.
 const PACK_DAYS = 3, ROAD_DAYS = [2,5];
-// The offer after paying, first one the customer doesn't have yet. Full price, no extra shipping.
+// The offer shown before an order is sent: the first one the customer doesn't have yet, at full price.
 const OFFER = ["1|12 oz","2|8 oz","0|8 oz"];
+const itemName = k => { const [i,s] = k.split("|"); return `${ITEMS[i].n} ${s}`; };
+const itemPrice = k => { const [i,s] = k.split("|"); return ITEMS[i].p[s]; };
+// offerStep: "" (closed), "ask", "price" (waiting for the new shipping price), "ready" or "failed".
+let offerKey = "", offerStep = "", offered = false, quoteBefore = null;
 const HEARD = ["Friend or family","WhatsApp","Instagram","Google","Other"];
 const PICKUP = "Pickup", LOCAL = "Local delivery", DROP = "Drop-off (NY and CT)", SHIPPED = "Ship to me";
 const q = {};
@@ -318,6 +326,7 @@ function render(){
  const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s]}))).filter(x=>!q[x.k]).slice(0,3);
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for $${x.p}">+ ${x.t} · $${x.p}</button>`).join("");
+ if(offerStep==="price") offerPriced(jars,fee,tot);
  return {L,tot,fee,jars};
 }
 ["menu","addons"].forEach(id=>$(id).addEventListener("click",e=>{
@@ -347,7 +356,8 @@ function remember(k){ try { localStorage.setItem("asees_sent", JSON.stringify([{
 function clearErr(){ dupOk = ""; $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
 ["input","change"].forEach(ev=>$("f").addEventListener(ev, clearErr));
 function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : "Send order on WhatsApp"; }
-$("go").addEventListener("click",()=>{
+$("go").addEventListener("click",()=>sendOrder());
+function sendOrder(){
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
  if(sent && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
  const {L,tot,fee,jars} = render();
@@ -386,14 +396,16 @@ $("go").addEventListener("click",()=>{
   const m = `You already sent this order as ${prev.id}. Tap Send again only if you want a second, separate order.`;
   $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = false; return;
  }
- dupOk = "";
+ // One offer an order, before it is sent, so there is one order and one payment.
+ if(!offered && openOffer()) return;
+ dupOk = ""; offered = false;
  oid = newId();
  const pay=$("pay").value, zn = pay==="Zelle" ? $("zn").value.trim() : "";
  const o = {oid, name:nm, phone:ph, items:L, jars, fee, tot, zelleName:zn, how, address:ad, pay, notes:nt};
- logOrder(o); showPay(o, "Step 2: pay", summary(L,jars,fee,tot));
+ logOrder(o); showPay(o, summary(L,jars,fee,tot));
  if(window.asees) asees.sent();
  remember(dupKey);
- last = o; firstOid = o.oid; $("firstDue").hidden = true; $("paid").hidden = false; $("offer").hidden = true; $("offerMsg").textContent = "";
+ $("paid").hidden = false; $("paidMsg").textContent = "";
  $("surveyBtns").hidden = false; $("surveyMsg").textContent = "";
  $("done").hidden = false;
  const a = document.createElement("a"); a.href = lastWa; a.target="_blank"; a.rel="noopener";
@@ -402,7 +414,7 @@ $("go").addEventListener("click",()=>{
  render(); setSent(true);
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
-});
+}
 function newId(){
  const d = new Date();
  return "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
@@ -411,50 +423,69 @@ const post = body => fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, 
 function logOrder(o){
  return post({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:""}).then(()=>true, ()=>false);
 }
-// Fills the pay box and the WhatsApp message for one order. before = the message of the order this one adds to.
-function showPay(o, head, table, before){
+// Fills the pay box and the WhatsApp message for one order.
+function showPay(o, table){
  const fee = o.fee;
  const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${l.v}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, `Name: ${o.name}`, `WhatsApp: ${o.phone}`, o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:o.how, `Paying by: ${o.pay}`, o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
- payMsg = before ? before+"\n\n"+msg : msg;
  dueStr = money(o.tot);
- $("dhead").textContent = head; $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
+ $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
  $("ca").textContent = "Copy amount";
  $("venmoBox").hidden = o.pay!=="Venmo"; $("zelleBox").hidden = o.pay!=="Zelle";
  if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+o.oid)}`;
- lastWa = $("walink").href = `https://wa.me/${WA}?text=${encodeURIComponent(payMsg)}`;
+ lastWa = $("walink").href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
 }
 
-// ---- after paying: one-tap offer. It is saved as its own order with its own amount, so payments still match.
-let last = null, firstOid = "", payMsg = "", offerKey = "";
-// Room left for one more jar without a new box. Keep in step with shipBoxes_ in ShippingQuote.gs: 3 jars a box, a set of two 6 oz jars counts as 1.5.
-function boxRoom(items){
- const size = items.flatMap(l=>{ const n = Number(l.t.split(" x ")[0]); return Array(n).fill(l.c/n>1 ? 1.5 : 1); }).sort((a,b)=>b-a), boxes = [];
- size.forEach(x=>{ const i = boxes.findIndex(b=>b+x<=3); if(i<0) boxes.push(x); else boxes[i] += x; });
- return boxes.some(b=>b<=2);
+$("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
+
+// ---- one-tap offer, before the order is sent
+function openOffer(){
+ offerKey = OFFER.find(k=>!q[k]) || "";
+ if(!offerKey || !$("offer").showModal) return false;
+ offered = true; offerStep = "ask";
+ $("offerText").textContent = `Want to add one ${itemName(offerKey)} for $${itemPrice(offerKey)}? It goes in the same order, so you pay once.`;
+ offerButtons(`Yes, add it for $${itemPrice(offerKey)}`, "No, send my order");
+ $("offer").showModal();
+ return true;
 }
-$("paid").addEventListener("click",()=>{
- $("paid").hidden = true;
- const has = k => last.items.some(l=>l.t.endsWith(" x "+itemName(k)));
- offerKey = last.addOn || (last.how===SHIPPED && !boxRoom(last.items)) ? "" : OFFER.find(k=>!has(k)) || "";
- if(!offerKey){ $("offerMsg").textContent = "Thank you! We'll message you on WhatsApp."; return; }
- $("offerText").textContent = `Want to add one ${itemName(offerKey)} for $${itemPrice(offerKey)}? It goes with this order${last.how===SHIPPED ? ", with no extra shipping" : last.how===LOCAL ? ", with no extra delivery charge" : ""}.`;
- $("offerYes").textContent = `Yes, add it for $${itemPrice(offerKey)}`;
- $("offer").hidden = false; $("offerHead").focus({preventScroll:true}); $("offer").scrollIntoView({behavior:"smooth",block:"center"});
-});
-const itemName = k => { const [i,s] = k.split("|"); return `${ITEMS[i].n} ${s}`; };
-const itemPrice = k => { const [i,s] = k.split("|"); return ITEMS[i].p[s]; };
-$("offerNo").addEventListener("click",()=>{ $("offer").hidden = true; $("offerMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
+function offerButtons(yes, no){
+ $("offerYes").textContent = yes; $("offerYes").hidden = !yes;
+ $("offerNo").textContent = no; $("offerNo").hidden = !no;
+}
+function setOffered(n){ q[offerKey] = n; const [i,s] = offerKey.split("|"); $(oidOf(i,s)).textContent = n; }
+function closeOffer(){ offerStep = ""; $("offer").close(); }
+// Runs on each redraw while the shipping price for the bigger order is on its way.
+function offerPriced(jars, fee, tot){
+ if(fee){
+  offerStep = "ready";
+  $("offerText").textContent = `Added. Your total is now $${money(tot)}: jars $${money(jars)} + shipping $${money(fee.v)}.`;
+  offerButtons("Send order", "");
+ } else if(!asking && shipErr){
+  offerStep = "failed";
+  $("offerText").textContent = `${shipErr} You can try again, or send your order without the extra jar.`;
+  offerButtons("Try again", "Send without it");
+ }
+}
+function priceOffer(){
+ offerStep = "price"; $("offerText").textContent = "Getting the shipping price with the extra jar..."; offerButtons("", "");
+ shipErr = ""; askShip();
+}
 $("offerYes").addEventListener("click",()=>{
- if($("offer").hidden) return; // a second tap must not add a second jar
- $("offer").hidden = true;
- const p = itemPrice(offerKey), first = last, item = {t:`1 x ${itemName(offerKey)}`, v:p, c:1};
- const o = {...last, oid:newId(), items:[item], jars:p, fee:null, tot:p, notes:`Add-on to ${first.oid}: send together, no extra charge`, addOn:true};
- last = o;
- showPay(o, "Pay for the extra jar", `<tr class="all"><th scope="row">${item.t}</th><td>$${money(p)}</td></tr>`, payMsg);
- $("firstDue").textContent = `Your first order ${first.oid} is $${money(first.tot)}, paid separately.`; $("firstDue").hidden = false;
- $("offerMsg").textContent = `Added as order ${o.oid}. Please send $${money(p)} for it, separately from your first payment.`;
- $("paid").hidden = false; $("dhead").focus({preventScroll:true}); $("done").scrollIntoView({behavior:"smooth"});
- logOrder(o).then(ok=>{ if(!ok) $("offerMsg").textContent = "We couldn't save that jar. Tap the green WhatsApp button to send it to us instead."; });
+ if(offerStep==="failed") return priceOffer();
+ if(offerStep==="ask"){
+  quoteBefore = quote; setOffered(1); render();
+  if($("how").value===SHIPPED) return priceOffer();
+ } else if(offerStep!=="ready") return; // a second tap must not send twice
+ closeOffer(); sendOrder();
+});
+$("offerNo").addEventListener("click",()=>{
+ if(offerStep!=="ask" && offerStep!=="failed") return;
+ if(offerStep==="failed"){ setOffered(0); quote = quoteBefore; }
+ closeOffer(); sendOrder();
+});
+// Closed with the Esc key or the phone's back button: nothing was sent, so say so.
+$("offer").addEventListener("cancel",()=>{
+ offerStep = ""; const m = "Your order isn't sent yet. Tap Send order on WhatsApp when you're ready.";
+ $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = false;
 });
 
 // ---- thank-you question, one tap, one answer an order
@@ -462,7 +493,7 @@ $("surveyBtns").innerHTML = HEARD.map(h=>`<button type="button">${h}</button>`).
 $("surveyBtns").addEventListener("click",e=>{
  const b = e.target.closest("button"); if(!b || $("surveyBtns").hidden) return;
  $("surveyBtns").hidden = true; $("surveyMsg").textContent = "Thank you, that helps us.";
- post({action:"survey", oid:firstOid, answer:b.textContent}).catch(()=>{});
+ post({action:"survey", oid, answer:b.textContent}).catch(()=>{});
 });
 async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(e){b.textContent=t}}
 $("cz").addEventListener("click",e=>copy(ZELLE,e.currentTarget));

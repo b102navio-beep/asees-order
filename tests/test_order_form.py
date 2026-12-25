@@ -81,8 +81,11 @@ class Form:
         if zelle_name: p.fill("#zn", zelle_name)
         if notes: p.fill("#nt", notes)
 
-    def send(self):
-        self.tap("#go"); self.page.wait_for_timeout(300)
+    def send(self, offer="#offerNo"):
+        """Taps Send, and answers the offer if it comes up (None leaves it open)."""
+        self.tap("#go")
+        if offer and self.page.is_visible("#offer"): self.tap(offer)
+        self.page.wait_for_timeout(300)
 
     def wa_message(self, i=-1):
         return unquote(self.whatsapp[i].split("text=", 1)[1])
@@ -567,7 +570,7 @@ def test_google_gets_no_personal_code(browser):
 
     ctx.route(lambda u: u.startswith("http"), serve)
     page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
-    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go")
+    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go"); page.click("#offerNo")
     page.wait_for_timeout(500)
     layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
     assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
@@ -661,38 +664,56 @@ def test_shipping_date_skips_weekends_and_holidays(browser):
     f.close()
 
 
-def test_offer_after_paying_is_its_own_order(form):
+def test_offer_comes_before_sending_and_makes_one_order(form):
     p = form.page
-    form.add(SARDI); form.details(name="Asha Rao", pay="Venmo"); form.send()
-    first = form.posts[0]
-    assert not p.is_visible("#offer")
-    form.tap("#paid")
+    form.add(SARDI); form.details(name="Asha Rao", pay="Venmo"); form.send(offer=None)
+    assert form.posts == [] and form.whatsapp == [], "nothing is sent while the offer is open"
     assert "Hari Mirch 8 oz for $12" in p.inner_text("#offerText"), "it offers something not in the order"
-    form.tap("#offerYes"); p.wait_for_timeout(200)
-    d = form.posts[1]
-    assert len(form.posts) == 2 and d["oid"] != first["oid"]
-    assert (d["items"], d["jars"], d["total"], d["due"], d["how"]) == ("1 x Hari Mirch 8 oz", 1, 12, "12", "Pickup")
-    assert first["oid"] in d["notes"] and d["name"] == "Asha Rao"
-    assert p.inner_text("#dtot") == "$12" and p.inner_text("#oid") == d["oid"] and not p.is_visible("#offer")
-    assert parse_qs(urlparse(p.get_attribute("#vlink", "href")).query)["amount"] == ["12"]
-    form.tap("#paid"); assert not p.is_visible("#offer") and "Thank you" in p.inner_text("#offerMsg"), "only one offer"
+    form.tap("#offerYes"); p.wait_for_timeout(300)
+    d, = form.posts
+    assert (d["items"], d["jars"], d["total"], d["due"]) == ("1 x Sardi ka Magic 12 oz; 1 x Hari Mirch 8 oz", 2, 30, "30")
+    assert "Total: $30" in form.wa_message() and len(form.whatsapp) == 1
+    assert p.inner_text("#dtot") == "$30" and not p.is_visible("#offer") and form.bar()[0] == "$0"
+    assert parse_qs(urlparse(p.get_attribute("#vlink", "href")).query)["amount"] == ["30"]
+    form.tap("#paid"); assert "Thank you" in p.inner_text("#paidMsg") and len(form.posts) == 1 and not p.is_visible("#paid")
 
 
-def test_offer_can_be_refused(form):
-    form.add(NIMBU); form.details(); form.send(); form.tap("#paid"); form.tap("#offerNo")
-    assert len(form.posts) == 1 and not form.page.is_visible("#offer")
+def test_offer_can_be_refused_and_comes_once_an_order(form):
+    form.add(NIMBU); form.details(); form.send()
+    assert len(form.posts) == 1 and form.posts[0]["total"] == 12 and not form.page.is_visible("#offer")
+    form.add(HARI); form.send(offer=None); assert form.page.is_visible("#offer"), "a new order gets its own offer"
 
 
-def test_no_offer_when_the_jar_would_need_a_new_box(ship):
-    f = ship(); f.add(NIMBU, 3); f.ship_to(); f.send(); f.tap("#paid")
-    assert not f.page.is_visible("#offer") and "Thank you" in f.page.inner_text("#offerMsg")
+def test_no_offer_when_every_jar_is_already_in_the_order(form):
+    form.add(NIMBU); form.add(SARDI); form.add(HARI); form.details(); form.send(offer=None)
+    assert len(form.posts) == 1
 
 
-def test_shipped_offer_has_no_extra_shipping(ship):
-    f = ship(); f.add(NIMBU, 2); f.ship_to(); f.send(); f.tap("#paid")
-    assert "no extra shipping" in f.page.inner_text("#offerText")
-    f.tap("#offerYes"); f.page.wait_for_timeout(200)
-    assert (f.posts[1]["total"], f.posts[1]["how"], f.posts[1]["address"]) == (18, "Ship to me", "1 Main St, Rye, NY 10580")
+def test_offer_closed_with_esc_sends_nothing(form):
+    p = form.page
+    form.add(NIMBU); form.details(); form.send(offer=None); p.keyboard.press("Escape"); p.wait_for_timeout(200)
+    assert form.posts == [] and "isn't sent yet" in p.inner_text("#err2") and form.bar()[0] == "$12"
+    form.send(offer=None); assert len(form.posts) == 1, "it isn't offered twice"
+
+
+def test_offer_reprices_shipping_before_sending(ship):
+    f = ship(USPS, {"ok": True, "price": 21.66, "service": "USPS Ground Advantage, 2 boxes"}); p = f.page
+    f.add(NIMBU, 3); f.ship_to(); f.send(offer="#offerYes"); p.wait_for_timeout(500)
+    assert f.posts == [] and f.quotes[-1]["items"] == "3 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz"
+    assert "total is now $75.66" in p.inner_text("#offerText")
+    f.tap("#offerYes"); p.wait_for_timeout(300)
+    d, = f.posts
+    assert (d["total"], d["jars"]) == (75.66, 4) and "2 boxes): $21.66" in f.wa_message() and p.inner_text("#dtot") == "$75.66"
+
+
+def test_offer_without_a_new_price_can_go_out_as_it_was(ship):
+    f = ship(USPS, {"ok": False, "error": "We couldn't get a shipping price."}); p = f.page
+    f.add(NIMBU, 2); f.ship_to(); f.send(offer="#offerYes"); p.wait_for_timeout(500)
+    assert f.posts == [] and "couldn't get a shipping price" in p.inner_text("#offerText")
+    f.tap("#offerYes"); p.wait_for_timeout(500); assert f.posts == [], "try again asks for the price again"
+    f.tap("#offerNo"); p.wait_for_timeout(300)
+    d, = f.posts
+    assert (d["items"], d["total"]) == ("2 x Nimbu Mirch 8 oz", 34.83)
 
 
 def test_survey_is_one_tap_and_one_answer(form):
@@ -706,33 +727,12 @@ def test_survey_is_one_tap_and_one_answer(form):
 
 # ---- found in the review before going live
 
-def test_paid_button_goes_away_and_the_offer_does_not_come_back(form):
-    p = form.page
-    form.add(NIMBU); form.details(); form.send(); form.tap("#paid")
-    assert not p.is_visible("#paid") and p.evaluate("document.activeElement.id") == "offerHead"
-    form.tap("#offerNo")
-    assert not p.is_visible("#paid") and not p.is_visible("#offer")
-
-
 def test_big_order_checks_the_zip(ship):
     f = ship(USPS)
     f.add(SARDI, 6); f.ship_to(zip_="90001"); f.send()
     assert f.posts == [] and "doesn't match the state" in f.page.inner_text("#err")
     f.ship_to(); f.send()
     assert len(f.posts) == 1 and f.posts[0]["total"] == 118.83
-
-
-def test_offer_keeps_the_first_order_in_reach(form):
-    p = form.page
-    form.add(SARDI, 2); form.details(); form.send()
-    first = form.posts[0]["oid"]
-    form.tap("#paid"); form.tap("#offerYes"); p.wait_for_timeout(200)
-    assert p.inner_text("#firstDue") == f"Your first order {first} is $36, paid separately."
-    msg = unquote(p.get_attribute("#walink", "href"))
-    assert first in msg and form.posts[1]["oid"] in msg and "Total: $36" in msg and "Total: $12" in msg
-    form.tap("#surveyBtns button:nth-child(1)")
-    assert form.posts[2]["oid"] == first, "the survey answer belongs to the first order"
-    form.add(NIMBU); form.send(); assert not p.is_visible("#firstDue")
 
 
 @pytest.mark.parametrize("today,ready", [("2027-01-13", "Tue, Jan 19"), ("2026-11-24", "Mon, Nov 30"), ("2027-07-01", "Wed, Jul 7")])
