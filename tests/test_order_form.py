@@ -751,12 +751,21 @@ def test_card_is_hidden_from_customers(form):
     assert "card" not in form.page.inner_text("#menu").lower()
 
 
-def card_form(ship, reply):
+def card_form(ship, reply, state="open"):
+    """A filled-in form with the card choice showing. f.card is what the order sheet was asked; f.state is what it says."""
     f = ship(USPS)
     p = f.page
     p.set_default_timeout(8000)
-    p.route("**/macros/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(reply),
-            headers={"Access-Control-Allow-Origin": "*"}) if "cardLink" in r.request.post_data else r.fallback())
+    f.card, f.state = [], state
+
+    def sheet(r):
+        d = json.loads(r.request.post_data)
+        if not str(d.get("action", "")).startswith("card"):
+            return r.fallback()
+        f.card.append(d)
+        out = reply if d["action"] == "cardOrder" else {"ok": True, "state": f.state}
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(out), headers={"Access-Control-Allow-Origin": "*"})
+    p.route("**/macros/**", sheet)
     p.goto(URL + "?cardtest=1")
     f.add(HARI, 2)
     f.add(SARDI)
@@ -766,8 +775,15 @@ def card_form(ship, reply):
     return f
 
 
+PAY_PAGE = {"ok": True, "url": "https://www.aseesfoodsllc.com/1/invoices/x"}
+
+
+def orders(f):
+    return [o for o in f.posts if "oid" in o and "action" not in o]
+
+
 def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship):
-    f = card_form(ship, {"ok": True, "url": "https://www.aseesfoodsllc.com/1/invoices/x"})
+    f = card_form(ship, PAY_PAGE)
     assert "$12 Zelle" in f.page.inner_text("#menu") and "$12.48 card" in f.page.inner_text("#menu")
     ways = f.page.inner_text("#ways")
     assert "$52.83" in ways and "$54.94" in ways
@@ -782,13 +798,71 @@ def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship)
     f.page.wait_for_selector("#clink", state="visible")
     assert f.page.inner_text("#clink") == "Pay $54.94 by card"
     assert "4% higher than Zelle prices" in f.page.inner_text("#cardNote")
-    assert "$54.94" in f.wa_message() and not f.page.is_visible("#paid")
+
+
+def test_card_order_is_placed_only_after_it_is_paid(ship):
+    f = card_form(ship, PAY_PAGE)
+    p = f.page
+    p.check("#ways input[value^=Credit]")
+    assert p.inner_text("#go") == "Continue to card payment"
+    f.send()
+    p.wait_for_selector("#clink", state="visible")
+    p.wait_for_timeout(6500)
+    assert f.card[0]["action"] == "cardOrder" and f.card[0]["total"] == 54.94 and len(f.card[0]["key"]) == 24
+    assert any(d["action"] == "cardStatus" for d in f.card)
+    # not paid: no order, no WhatsApp message, and the jars are still in the cart
+    assert not f.whatsapp and not orders(f) and not p.is_visible("#walink") and not p.is_visible("#survey")
+    assert "only once your card payment goes through" in p.inner_text("#done") and p.inner_text("#tot") == "$54.94"
+    f.state = "paid"
+    p.wait_for_selector("#walink", state="visible", timeout=9000)
+    assert "Paid" in p.inner_text("#dhead") and "confirmed" in p.inner_text("#cardOk")
+    assert not p.is_visible("#cardPay") and not p.is_visible("#paid") and p.is_visible("#survey") and p.inner_text("#tot") == "$0"
+    f.tap("#walink")
+    p.wait_for_timeout(300)
+    assert "PAID by card" in f.wa_message() and "$54.94" in f.wa_message() and "PENDING" not in f.wa_message()
+    assert not orders(f)  # the order sheet saves it itself
+
+
+def test_card_customer_can_go_back_and_pay_by_zelle(ship):
+    f = card_form(ship, PAY_PAGE)
+    p = f.page
+    p.check("#ways input[value^=Credit]")
+    f.send()
+    p.wait_for_selector("#clink", state="visible")
+    f.tap("#cardBack")
+    p.wait_for_timeout(300)
+    assert f.card[-1]["action"] == "cardCancel" and f.card[-1]["key"] == f.card[0]["key"] and not p.is_visible("#done")
+    p.check("#ways input[value=Zelle]")
+    f.send()
+    assert len(f.whatsapp) == 1 and "$52.83" in f.wa_message() and "PAYMENT PENDING" in f.wa_message()
+    assert len(orders(f)) == 1 and orders(f)[0]["oid"] != f.card[0]["oid"]
+
+
+def test_changed_card_order_keeps_its_number(ship):
+    f = card_form(ship, PAY_PAGE)
+    f.page.check("#ways input[value^=Credit]")
+    f.send()
+    f.page.wait_for_selector("#clink", state="visible")
+    f.page.fill("#nt", "Ring the bell")
+    f.send()
+    f.page.wait_for_selector("#clink", state="visible")
+    a, b = [d for d in f.card if d["action"] == "cardOrder"]
+    assert a["oid"] == b["oid"] and a["key"] == b["key"] and b["notes"] == "Ring the bell"
 
 
 @pytest.mark.parametrize("reply", [{"ok": False}, {"ok": True, "url": "https://aseesfoodsllc.com.evil.test/x"}])
-def test_card_page_down_keeps_the_order(ship, reply):
+def test_card_page_down_places_nothing(ship, reply):
     f = card_form(ship, reply)
     f.page.check("#ways input[value^=Credit]")
     f.send()
-    f.page.wait_for_function("document.querySelector('#cardMsg').textContent.includes('payment link on WhatsApp')")
-    assert not f.page.is_visible("#clink") and f.page.is_visible("#cardAgain")
+    f.page.wait_for_function("document.querySelector('#cardMsg').textContent.includes('placed yet')")
+    assert not f.page.is_visible("#clink") and f.page.is_visible("#cardAgain") and not f.whatsapp and not orders(f)
+
+
+def test_zelle_customer_is_told_payment_confirms_the_order(form):
+    form.add(HARI)
+    form.details()
+    assert "confirmed once we receive your Zelle payment" in form.page.inner_text("#zelleWhy")
+    form.send()
+    assert "confirmed once we receive your Zelle payment" in form.page.inner_text("#zelleBox")
+    assert "PAYMENT PENDING" in form.wa_message() and len(form.posts) == 1

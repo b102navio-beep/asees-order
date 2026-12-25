@@ -90,6 +90,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 #ways strong{margin-left:auto}
 #cardBox{border:2px solid var(--tur);border-radius:12px;padding:12px;margin:10px 0}
 #cardWhy{margin:10px 0;padding:12px;border:2px solid #b45309;border-radius:12px;background:#fff7e6;color:#3b2a10}
+.confirm{margin:10px 0;padding:12px;border:2px solid var(--grn);border-radius:12px;background:#eef4ee;font-weight:600}
 #cardNote{margin:0 0 12px;font-weight:600;color:#8a3d05}
 #cardWhy b{display:block;font-size:1.1em}
 #ways small{display:block;font-weight:600;color:#8a3d05}
@@ -136,6 +137,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <select id="pay"></select>
 <fieldset id="ways" hidden><legend>Pay with</legend></fieldset>
 <p id="cardWhy" role="status" hidden></p>
+<p id="zelleWhy" class="confirm">Your order is confirmed once we receive your Zelle payment.</p>
 <div id="cardBox" hidden>
 <p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>You enter your card on Shopify's checkout page. We never see your card number.</span></p>
 </div>
@@ -187,8 +189,9 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <h2 id="dhead" tabindex="-1">Step 2: pay</h2>
 <p class="due" id="dtot"></p>
 <table class="sum" id="dsum" style="margin-bottom:12px"></table>
-<p>Order <b id="oid"></b>. No note or memo needed, we match your payment automatically.</p>
+<p>Order <b id="oid"></b>. <span id="oidNote"></span></p>
 <div id="zelleBox" hidden>
+<p class="confirm">Payment pending: your order is confirmed once we receive your Zelle payment.</p>
 <a class="pbtn" id="zlink" href="https://enroll.zellepay.com/qr-codes?data=ewogICJhY3Rpb24iIDogInBheW1lbnQiLAogICJuYW1lIiA6ICJBU0VFUyBGT09EUyBMTEMiLAogICJ0b2tlbiIgOiAiYXNlZXNmb29kcyIKfQ==" target="_blank" rel="noopener">Pay with Zelle</a>
 <p class="note">Opens Zelle's page for ASEES FOODS LLC. If your bank app doesn't open, use the QR code or Zelle tag below.</p>
 <p>Scan in your bank's app, or send by Zelle to <b>ASEES FOODS LLC</b>, Zelle tag:</p>
@@ -204,15 +207,19 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p id="cardMsg" role="status" style="margin:8px 0 0"></p>
 <button class="pbtn alt" id="cardAgain" type="button" hidden>Try again</button>
 <p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b></span></p>
+<button class="pbtn alt" id="cardBack" type="button">Change order or use Zelle</button>
 </div>
+<p id="cardOk" class="confirm" role="status" hidden></p>
+<div id="after">
 <a class="pbtn" id="walink" href="#" target="_blank" rel="noopener" style="background:#1f8f4e">Send order on WhatsApp</a>
-<p class="note">Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (551) 297-6601.</p>
+<p class="note" id="waNote"></p>
 <button class="pbtn alt" id="paid" type="button">I've sent the payment</button>
 <p id="paidMsg" role="status"></p>
 <div id="survey" class="ask">
 <p style="margin-bottom:0;font-weight:600">One quick question: how did you hear about us?</p>
 <div class="addons" id="surveyBtns"></div>
 <p id="surveyMsg" role="status" style="margin:8px 0 0"></p>
+</div>
 </div>
 </section>
 </main>
@@ -397,7 +404,8 @@ function howChanged(){ $("addrBox").hidden = $("how").value!==LOCAL; $("shipBox"
 $("how").addEventListener("change",howChanged);
 ["sc","ss","sz"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev, shipSoon)));
 howChanged(); // show the boxes that go with the starting choice
-const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("pay").value!=="Zelle"}; $("pay").addEventListener("change",()=>{ znShow(); render(); });
+let oid = "", dueStr = "", lastWa = "", sent = false;
+const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
 
 if(TAKES_CARD){
  $("bandPay").textContent = "Zelle or card";
@@ -407,7 +415,6 @@ if(TAKES_CARD){
 }
 znShow();
 
-let oid = "", dueStr = "", lastWa = "", sent = false;
 let dupOk = "";
 // Orders sent from this phone in the last 24 hours (kept on the phone only).
 function recent(){ try { return (JSON.parse(localStorage.getItem("asees_sent")||"[]")).filter(o=>Date.now()-o.t<864e5); } catch(e){ return []; } }
@@ -415,7 +422,7 @@ function remember(k){ try { localStorage.setItem("asees_sent", JSON.stringify([{
 // Clear an old error as soon as the customer types, autofills, picks an option or adds a jar.
 function clearErr(){ dupOk = ""; $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
 ["input","change"].forEach(ev=>$("f").addEventListener(ev, clearErr));
-function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : "Send order on WhatsApp"; }
+function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : byCard() ? "Continue to card payment" : "Send order on WhatsApp"; }
 $("go").addEventListener("click",()=>sendOrder());
 function sendOrder(){
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
@@ -459,58 +466,113 @@ function sendOrder(){
  // One offer an order, before it is sent, so there is one order and one payment.
  if(!offered && openOffer()) return;
  dupOk = ""; offered = false;
- oid = newId();
+ // A card order that isn't paid yet keeps its number, so changing it can't leave two payment pages open.
+ if(cardOpen && !byCard()) cardStop();
+ oid = cardOpen ? cardOpen.oid : newId();
  const pay=$("pay").value, zn = pay==="Zelle" ? $("zn").value.trim() : "";
  const o = {oid, name:nm, phone:ph, items:L, jars, fee, tot, zelleName:zn, how, address:ad, pay, notes:nt};
- o.saved = logOrder(o); showPay(o, summary(L,jars,fee,tot));
+ if(pay===CARD){ o.dupKey = dupKey; return cardStart(o, summary(L,jars,fee,tot)); }
+ logOrder(o); showPay(o, summary(L,jars,fee,tot));
  if(window.asees) asees.sent();
  remember(dupKey);
- $("paid").hidden = pay===CARD; $("paidMsg").textContent = "";
+ $("paid").hidden = false; $("paidMsg").textContent = "";
  $("surveyBtns").hidden = false; $("surveyMsg").textContent = "";
  $("done").hidden = false;
  const a = document.createElement("a"); a.href = lastWa; a.target="_blank"; a.rel="noopener";
- // Empty the cart so a next order starts fresh (old jars can never ride along).
- for(const k in q){ const [i,s]=k.split("|"); $(oidOf(i,s)).textContent = 0; delete q[k]; }
- render(); setSent(true);
+ emptyCart(); setSent(true);
  document.body.appendChild(a); a.click(); a.remove();
  $("done").scrollIntoView({behavior:"smooth"});
+}
+// Empty the cart so a next order starts fresh (old jars can never ride along).
+function emptyCart(){
+ Object.keys(q).forEach(k=>{ const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = 0; q[k] = 0; });
+ render();
 }
 function newId(){
  const d = new Date();
  return "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
 }
+const WA_NOTE = "Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (551) 297-6601.";
 const post = body => fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body:JSON.stringify(body)});
-function logOrder(o){
- return post({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:""}).then(()=>true, ()=>false);
-}
+const orderBody = o => ({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:""});
+const logOrder = o => post(orderBody(o)).catch(()=>{});
 // Fills the pay box and the WhatsApp message for one order.
 function showPay(o, table){
  const fee = o.fee;
- const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, `Name: ${o.name}`, `WhatsApp: ${o.phone}`, o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:o.how, `Paying by: ${o.pay}`, o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
+ const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, `Name: ${o.name}`, `WhatsApp: ${o.phone}`, o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:o.how, o.pay===CARD ? "PAID by card" : `Paying by: ${o.pay}`, o.pay===CARD ? "" : "PAYMENT PENDING: this order is confirmed once the Zelle payment is received.", o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
  dueStr = money(o.tot);
  $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
  $("ca").textContent = "Copy amount";
  $("zelleBox").hidden = o.pay!=="Zelle";
  $("cardPay").hidden = o.pay!==CARD;
- if(o.pay===CARD){ $("cardNote").textContent = CARD_NOTE; cardLink(o); }
+ $("dhead").textContent = "Step 2: pay"; $("cardOk").hidden = true; $("after").hidden = o.pay===CARD;
+ $("oidNote").textContent = o.pay===CARD ? "Your order is placed only once your card payment goes through." : "No note or memo needed, we match your payment automatically.";
+ $("waNote").textContent = WA_NOTE;
  lastWa = $("walink").href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
 }
 
-// The Shopify payment page for one order. The sheet's script works out the price itself; the page only gets the link.
-function cardLink(o){
- const go = $("clink"), msg = $("cardMsg"), again = $("cardAgain");
- go.hidden = again.hidden = true; msg.textContent = "Getting your secure payment page...";
- const stop = new AbortController(), t = setTimeout(()=>stop.abort(), 45000);
- // The script reads the order from the sheet, so wait until it is saved there.
- o.saved.then(()=>fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify({action:"cardLink", oid:o.oid})})).then(r=>r.json()).then(d=>{
-  if(oid!==o.oid) return;
-  if(!d || !d.ok || !/^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(d.url||"")) throw 0;
-  go.href = d.url; go.textContent = `Pay $${money(o.tot)} by card`; go.hidden = false; msg.textContent = "";
- }).catch(()=>{ if(oid!==o.oid) return;
-  msg.textContent = "We couldn't open the card page. Try again, or wait for us to send you a payment link on WhatsApp.";
-  again.hidden = false; again.onclick = ()=>cardLink(o);
- }).finally(()=>clearTimeout(t));
+// ---- card orders: paid first, then placed. Until Shopify says it is paid, the order is not in our order sheet,
+// nobody is told about it, and the customer isn't asked to send it on WhatsApp.
+let cardOpen = null, cardTimer = 0, checking = false; // cardOpen = {oid, key, o}: the order whose payment page is open
+function ask(body, ms = 45000){
+ const stop = new AbortController(), t = setTimeout(()=>stop.abort(), ms);
+ return fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify(body)}).then(r=>r.json()).finally(()=>clearTimeout(t));
 }
+function cardStart(o, table){
+ // Only this page knows the key, so nobody else can look up or cancel the order.
+ const key = cardOpen ? cardOpen.key : [...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+ cardOpen = {oid:o.oid, key, o};
+ showPay(o, table); $("cardNote").textContent = CARD_NOTE; $("done").hidden = false;
+ cardLink(cardOpen); $("done").scrollIntoView({behavior:"smooth"});
+}
+// The sheet's script works out the price itself; the page only gets the link.
+function cardLink(c){
+ const go = $("clink"), msg = $("cardMsg"), again = $("cardAgain");
+ clearInterval(cardTimer); go.hidden = again.hidden = true; msg.textContent = "Getting your secure payment page...";
+ ask({action:"cardOrder", key:c.key, ...orderBody(c.o)}).then(d=>{
+  if(cardOpen!==c) return;
+  if(d && d.state==="paid") return cardDone(c);
+  if(!d || !d.ok || !/^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(d.url||"")) throw 0;
+  go.href = d.url; go.textContent = `Pay $${money(c.o.tot)} by card`; go.hidden = false;
+  msg.textContent = "The payment page opens in a new tab. Come back here after you pay.";
+  cardTimer = setInterval(()=>cardCheck(c), 6000);
+ }).catch(()=>{
+  if(cardOpen!==c) return;
+  msg.textContent = "We couldn't open the card page, so your order isn't placed yet. Try again, or pay by Zelle.";
+  again.hidden = false; again.onclick = ()=>cardLink(c);
+ });
+}
+function cardCheck(c){
+ if(cardOpen!==c || checking || document.hidden) return;
+ checking = true;
+ ask({action:"cardStatus", oid:c.oid, key:c.key}, 25000).then(d=>{
+  if(cardOpen!==c) return;
+  if(d.state==="paid") cardDone(c);
+  else if(d.state==="gone"){
+   clearInterval(cardTimer); $("clink").hidden = true; $("cardAgain").hidden = false; $("cardAgain").onclick = ()=>cardLink(c);
+   $("cardMsg").textContent = "This payment page has expired and your order isn't placed. Try again to get a new one.";
+  }
+ }).catch(()=>{}).finally(()=>{ checking = false; });
+}
+document.addEventListener("visibilitychange",()=>{ if(cardOpen && !$("clink").hidden) cardCheck(cardOpen); });
+function cardDone(c){
+ clearInterval(cardTimer); cardOpen = null;
+ $("dsum").querySelector(".all th").textContent = "Total paid by card";
+ $("dhead").textContent = "Paid, thank you"; $("cardPay").hidden = true; $("oidNote").textContent = "";
+ $("cardOk").textContent = `We received your card payment of $${money(c.o.tot)}. Your order is confirmed.`; $("cardOk").hidden = false;
+ $("after").hidden = false; $("paid").hidden = true; $("paidMsg").textContent = "";
+ $("surveyBtns").hidden = false; $("surveyMsg").textContent = "";
+ $("waNote").textContent = "We have your order. Tap the green button if you'd also like to send it to us on WhatsApp.";
+ if(window.asees) asees.sent();
+ remember(c.o.dupKey); emptyCart(); setSent(true);
+ $("done").scrollIntoView({behavior:"smooth"});
+}
+// Closes the payment page of an order that won't be paid by card.
+function cardStop(){
+ const c = cardOpen; cardOpen = null; clearInterval(cardTimer);
+ if(c) post({action:"cardCancel", oid:c.oid, key:c.key}).catch(()=>{});
+}
+$("cardBack").addEventListener("click",()=>{ cardStop(); $("done").hidden = true; $("ways").scrollIntoView({behavior:"smooth",block:"center"}); });
 $("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
 
 // ---- one-tap offer, before the order is sent
@@ -519,7 +581,7 @@ function openOffer(){
  if(!offerKey || !$("offer").showModal) return false;
  offered = true; offerStep = "ask";
  $("offerText").textContent = `Want to add one ${itemName(offerKey)} for ${bothPrices(itemPrice(offerKey))}? It goes in the same order, so you pay once.`;
- offerButtons(`Yes, add it for $${money(byCard()?cardPrice(itemPrice(offerKey)):itemPrice(offerKey))}`, "No, send my order");
+ offerButtons(`Yes, add it for $${money(byCard()?cardPrice(itemPrice(offerKey)):itemPrice(offerKey))}`, byCard() ? "No, continue to payment" : "No, send my order");
  $("offer").showModal();
  return true;
 }
@@ -534,7 +596,7 @@ function offerPriced(jars, fee, tot){
  if(fee){
   offerStep = "ready";
   $("offerText").textContent = `Added. Your total is now $${money(tot)}: jars $${money(jars)} + shipping $${money(fee.v)}.`;
-  offerButtons("Send order", "");
+  offerButtons(byCard() ? "Continue to payment" : "Send order", "");
  } else if(!asking && shipErr){
   offerStep = "failed";
   $("offerText").textContent = `${shipErr} You can try again, or send your order without the extra jar.`;
@@ -560,7 +622,7 @@ $("offerNo").addEventListener("click",()=>{
 });
 // Closed with the Esc key or the phone's back button: nothing was sent, so say so.
 $("offer").addEventListener("cancel",()=>{
- offerStep = ""; const m = "Your order isn't sent yet. Tap Send order on WhatsApp when you're ready.";
+ offerStep = ""; const m = `Your order isn't sent yet. Tap ${$("go").textContent} when you're ready.`;
  $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = false;
 });
 
