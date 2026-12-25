@@ -352,7 +352,7 @@ def test_ways_to_get_the_jars(form):
     assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#dz")
     p.select_option("#how", "Drop-off (NY and CT)")
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
-    assert "WhatsApp to arrange" in p.inner_text("#howMsg")
+    assert "Free drop-off for customers in New York and Connecticut" in p.inner_text("#howMsg")
 
 
 def test_drop_off_order(form):
@@ -460,18 +460,12 @@ def test_no_price_means_no_order_until_it_works(ship, reply):
     assert len(f.posts) == 1 and f.posts[0]["total"] == 22.83
 
 
-def test_more_than_three_jars_cannot_ship(ship):
-    f = ship()
-    f.add(NIMBU, 4); f.ship_to(); f.send()
-    assert "up to 3 jars" in f.page.inner_text("#err2") and f.posts == [] and f.quotes == []
-
-
-def test_a_set_counts_as_two_jars_for_shipping(ship):
-    f = ship()
-    f.add(OG_SET); f.add(NIMBU); f.ship_to()
-    assert f.bar()[0] == "$40.83" and f.quotes[0]["items"] == "1 x OG Masala 6 oz (set of 2); 1 x Nimbu Mirch 8 oz"
-    f.add(NIMBU); f.send()
-    assert "up to 3 jars" in f.page.inner_text("#err2") and f.posts == [] and len(f.quotes) == 1
+def test_any_number_of_jars_can_ship(ship):
+    f = ship(USPS, dict(USPS, price=24.5))
+    f.add(NIMBU, 3); f.ship_to(); f.add(NIMBU, 4); f.page.wait_for_timeout(1000)
+    assert f.quotes[-1]["items"] == "7 x Nimbu Mirch 8 oz" and f.bar()[0] == "$108.50"
+    f.send()
+    assert f.posts[0]["jars"] == 7 and f.posts[0]["total"] == 108.5
 
 
 @pytest.mark.parametrize("field,value,msg", [("sa", "", "Enter your street address."), ("sc", "", "Enter your city."),
@@ -602,3 +596,123 @@ def test_shipping_is_the_starting_choice(ship):
 def test_ships_to_48_states_and_dc(form):
     states = form.page.locator("#ss option").evaluate_all("o => o.map(x => x.value)")
     assert len(states) == 50 and states[0] == "" and {"TX", "CA", "DC"} <= set(states) and not {"AK", "HI", "PR"} & set(states)
+
+
+# ---------- sales features (Dec 25, 2026) ----------
+
+def test_trust_badges_and_benefits_show(form):
+    p = form.page
+    assert p.locator(".trust li").count() == 4 and p.is_visible(".trust")
+    assert [c.locator("ul li").count() for c in p.locator(".item").all()] == [3, 3, 3, 3]
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), "no sideways scrolling"
+
+
+@pytest.mark.parametrize("n,total", [(1, "$12"), (2, "$24"), (3, "$36")])
+def test_packs_set_the_number_of_jars(form, n, total):
+    form.add(NIMBU, 5)
+    pack = f'button[data-k="{NIMBU}"][data-n="{n}"]'
+    form.tap(pack); form.tap(pack)
+    assert form.bar() == (total, f"{n} x Nimbu Mirch 8 oz"), "a pack sets the number, it does not add to it"
+    assert form.page.locator('.pack button[aria-pressed="true"]').count() == 1
+    form.add(NIMBU); assert form.bar()[1] == f"{n + 1} x Nimbu Mirch 8 oz"
+
+
+def test_pack_of_sets(form):
+    form.tap(f'button[data-k="{OG_SET}"][data-n="2"]')
+    assert form.bar() == ("$36", "2 x OG Masala 6 oz (set of 2)")
+    form.details(); form.send()
+    assert form.posts[0]["jars"] == 4 and form.posts[0]["total"] == 36
+
+
+def test_add_ons_add_what_is_missing(form):
+    p = form.page
+    form.add(NIMBU)
+    names = p.locator("#addons button").all_inner_texts()
+    assert len(names) == 3 and not any("Nimbu" in n for n in names)
+    form.tap(f'#addons button[data-k="{SARDI}"]')
+    assert form.bar() == ("$30", "1 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
+    assert not any("Sardi" in n for n in p.locator("#addons button").all_inner_texts())
+
+
+def test_free_shipping_bar_and_free_shipping(ship):
+    f = ship(); p = f.page
+    assert not p.is_visible("#free")
+    f.add(SARDI, 5); f.ship_to()
+    assert p.inner_text("#freeText") == "$10 more for free shipping" and f.bar()[0] == "$100.83"
+    n = len(f.quotes)
+    f.add(SARDI); p.wait_for_timeout(1000)
+    assert p.inner_text("#freeText") == "You have free shipping" and f.bar()[0] == "$108"
+    assert rows(f, "#sum")[2][1] == "Free" and rows(f, "#sum")[3] == ["Total to pay", "$108"]
+    assert len(f.quotes) == n, "a free order needs no price"
+    f.send()
+    assert f.posts[0]["total"] == 108 and "Shipping charge: Free" in f.wa_message()
+    p.select_option("#how", "Pickup"); assert not p.is_visible("#free")
+
+
+def test_exactly_100_ships_free_and_99_does_not(ship):
+    f = ship(); f.page.select_option("#how", "Ship to me")
+    f.add(OG_12, 4); f.add(SARDI, 2)  # $100
+    assert f.page.inner_text("#freeText") == "You have free shipping" and rows(f, "#sum")[3][1] == "Free"
+    f.remove(OG_12); f.add(OG_12, 0)
+    assert f.page.inner_text("#freeText") == "$16 more for free shipping" and rows(f, "#sum")[3][1] == "Price to come"
+
+
+@pytest.mark.parametrize("how,cost,when", [("Pickup", "Pickup is free.", "ready by"), ("Local delivery", "$7", "ready by"),
+                                           ("Drop-off (NY and CT)", "Free drop-off", "ready by")])
+def test_date_and_cost_are_shown(form, how, cost, when):
+    form.add(NIMBU); form.page.select_option("#how", how)
+    msg = form.page.inner_text("#howMsg")
+    assert cost in msg and when in msg
+
+
+def test_shipping_date_skips_weekends_and_holidays(browser):
+    f = ShipForm(browser, "desktop", [USPS])
+    f.page.clock.set_fixed_time("2026-12-30T12:00:00"); f.page.goto(URL)
+    f.add(NIMBU); f.ship_to()
+    # Working days from Wed Dec 30: Dec 31, Jan 4, 5, 6, 7 (packed), 8, 11 (first), 12, 13, 14 (last)
+    msg = f.page.inner_text("#howMsg")
+    assert msg == "Shipping: $10.83 by USPS Ground Advantage. Estimated arrival: Mon, Jan 11 to Thu, Jan 14."
+    f.close()
+
+
+def test_offer_after_paying_is_its_own_order(form):
+    p = form.page
+    form.add(SARDI); form.details(name="Asha Rao", pay="Venmo"); form.send()
+    first = form.posts[0]
+    assert not p.is_visible("#offer")
+    form.tap("#paid")
+    assert "Hari Mirch 8 oz for $12" in p.inner_text("#offerText"), "it offers something not in the order"
+    form.tap("#offerYes"); p.wait_for_timeout(200)
+    d = form.posts[1]
+    assert len(form.posts) == 2 and d["oid"] != first["oid"]
+    assert (d["items"], d["jars"], d["total"], d["due"], d["how"]) == ("1 x Hari Mirch 8 oz", 1, 12, "12", "Pickup")
+    assert first["oid"] in d["notes"] and d["name"] == "Asha Rao"
+    assert p.inner_text("#dtot") == "$12" and p.inner_text("#oid") == d["oid"] and not p.is_visible("#offer")
+    assert parse_qs(urlparse(p.get_attribute("#vlink", "href")).query)["amount"] == ["12"]
+    form.tap("#paid"); assert not p.is_visible("#offer") and "Thank you" in p.inner_text("#offerMsg"), "only one offer"
+
+
+def test_offer_can_be_refused(form):
+    form.add(NIMBU); form.details(); form.send(); form.tap("#paid"); form.tap("#offerNo")
+    assert len(form.posts) == 1 and not form.page.is_visible("#offer")
+
+
+def test_no_offer_when_the_jar_would_need_a_new_box(ship):
+    f = ship(); f.add(NIMBU, 3); f.ship_to(); f.send(); f.tap("#paid")
+    assert not f.page.is_visible("#offer") and "Thank you" in f.page.inner_text("#offerMsg")
+
+
+def test_shipped_offer_has_no_extra_shipping(ship):
+    f = ship(); f.add(NIMBU, 2); f.ship_to(); f.send(); f.tap("#paid")
+    assert "no extra shipping" in f.page.inner_text("#offerText")
+    f.tap("#offerYes"); f.page.wait_for_timeout(200)
+    assert (f.posts[1]["total"], f.posts[1]["how"], f.posts[1]["address"]) == (18, "Ship to me", "1 Main St, Rye, NY 10580")
+
+
+def test_survey_is_one_tap_and_one_answer(form):
+    p = form.page
+    form.add(NIMBU); form.details(); form.send()
+    form.tap("#surveyBtns button:nth-child(3)")
+    assert form.posts[1] == {"action": "survey", "oid": form.posts[0]["oid"], "answer": "Instagram"}
+    assert not p.is_visible("#surveyBtns") and "Thank you" in p.inner_text("#surveyMsg")
+    form.add(HARI); form.send(); assert p.is_visible("#surveyBtns"), "asked again for a new order"
