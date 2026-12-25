@@ -716,3 +716,50 @@ def test_survey_is_one_tap_and_one_answer(form):
     assert form.posts[1] == {"action": "survey", "oid": form.posts[0]["oid"], "answer": "Instagram"}
     assert not p.is_visible("#surveyBtns") and "Thank you" in p.inner_text("#surveyMsg")
     form.add(HARI); form.send(); assert p.is_visible("#surveyBtns"), "asked again for a new order"
+
+
+# ---- found in the review before going live
+
+def test_paid_button_goes_away_and_the_offer_does_not_come_back(form):
+    p = form.page
+    form.add(NIMBU); form.details(); form.send(); form.tap("#paid")
+    assert not p.is_visible("#paid") and p.evaluate("document.activeElement.id") == "offerHead"
+    form.tap("#offerNo")
+    assert not p.is_visible("#paid") and not p.is_visible("#offer")
+
+
+def test_free_shipping_order_still_checks_the_zip(ship):
+    f = ship(USPS)
+    f.add(SARDI, 6); f.ship_to(zip_="90001"); f.send()
+    assert f.posts == [] and "doesn't match the state" in f.page.inner_text("#err")
+    f.page.fill("#sz", "10580"); f.send()
+    assert len(f.posts) == 1 and f.posts[0]["total"] == 108
+
+
+def test_offer_keeps_the_first_order_in_reach(form):
+    p = form.page
+    form.add(SARDI, 2); form.details(); form.send()
+    first = form.posts[0]["oid"]
+    form.tap("#paid"); form.tap("#offerYes"); p.wait_for_timeout(200)
+    assert p.inner_text("#firstDue") == f"Your first order {first} is $36, paid separately."
+    msg = unquote(p.get_attribute("#walink", "href"))
+    assert first in msg and form.posts[1]["oid"] in msg and "Total: $36" in msg and "Total: $12" in msg
+    form.tap("#surveyBtns button:nth-child(1)")
+    assert form.posts[2]["oid"] == first, "the survey answer belongs to the first order"
+    form.add(NIMBU); form.send(); assert not p.is_visible("#firstDue")
+
+
+@pytest.mark.parametrize("today,ready", [("2027-01-13", "Tue, Jan 19"), ("2026-11-24", "Mon, Nov 30"), ("2027-07-01", "Wed, Jul 7")])
+def test_moving_and_observed_holidays_are_skipped(browser, today, ready):
+    f = Form(browser, "desktop")
+    f.page.clock.set_fixed_time(today + "T12:00:00"); f.page.goto(URL)
+    f.add(NIMBU); f.page.select_option("#how", "Pickup")
+    assert f"ready by {ready}." in f.page.inner_text("#howMsg")
+    f.close()
+
+
+def test_keyboard_stays_on_the_add_ons(browser):
+    f = Form(browser, "desktop"); f.add(NIMBU)
+    f.page.focus("#addons button"); f.page.keyboard.press("Enter"); f.page.wait_for_timeout(100)
+    assert f.page.evaluate("document.activeElement.parentElement.id") == "addons"
+    f.close()
