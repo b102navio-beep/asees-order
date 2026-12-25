@@ -9,7 +9,7 @@ Each test runs on three screens: iPhone, Android phone and desktop (Chromium eng
 import json
 import os
 import pathlib
-from urllib.parse import unquote, urlparse, parse_qs
+from urllib.parse import unquote
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -123,12 +123,10 @@ def test_page_loads_with_menu_prices_images(form):
     p.wait_for_timeout(800)
     broken = p.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src)")
     assert broken == []
-    assert p.locator("#pay option").all_inner_texts() == ["Zelle", "Venmo"]
-    # Zelle is the default and its QR shows before Send; hidden when Venmo is picked
+    assert p.locator("#pay option").all_inner_texts() == ["Zelle"] and "venmo" not in p.content().lower()
+    # The Zelle QR shows before Send
     assert p.locator("#pay").input_value() == "Zelle"
     assert p.locator("#zPre").is_visible() and p.locator("#zPre img").is_visible()
-    p.select_option("#pay", "Venmo"); assert not p.locator("#zPre").is_visible()
-    p.select_option("#pay", "Zelle"); assert p.locator("#zPre").is_visible()
     assert "preferred" not in p.content().lower()
     assert form.bar() == ("$0", "No jars yet")
 
@@ -201,25 +199,21 @@ def test_zelle_pickup_order(form):
         assert want in msg
     p = form.page
     assert p.is_visible("#done") and p.inner_text("#dtot") == "$42" and p.inner_text("#oid") == d["oid"]
-    assert p.is_visible("#zelleBox") and not p.is_visible("#venmoBox")
+    assert p.is_visible("#zelleBox")
     assert "aseesfoods" in p.inner_text("#zelleBox") and "ASEES FOODS LLC" in p.inner_text("#zelleBox")
     assert p.evaluate("(()=>{const i=document.querySelector('#zelleBox img');return !!i && i.naturalWidth>0})()")
     assert p.is_visible("#walink") and p.get_attribute("#walink", "href") == form.whatsapp[0]
 
 
-def test_venmo_delivery_order(form):
+def test_local_delivery_order(form):
     form.add(HARI)
-    form.details(how="Local delivery", address="5 Test Lane, Allendale", pay="Venmo")
-    assert not form.page.is_visible("#zn"), "Zelle name box only for Zelle"
+    form.details(how="Local delivery", address="5 Test Lane, Allendale")
     form.send()
     d = form.posts[0]
-    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19, "Venmo", "", "Local delivery", "5 Test Lane, Allendale, 07401")
+    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19, "Zelle", "", "Local delivery", "5 Test Lane, Allendale, 07401")
     for want in ("Jars total: $12", "Delivery charge: $7", "Total: $19", "Delivery: 5 Test Lane, Allendale, 07401"):
         assert want in form.wa_message()
-    v = urlparse(form.page.get_attribute("#vlink", "href")); q = parse_qs(v.query)
-    assert v.netloc == "venmo.com" and v.path == "/u/Geetu-A"
-    assert q == {"txn": ["pay"], "amount": ["19"], "note": [f"ASEES order {d['oid']}"]}
-    assert form.page.is_visible("#venmoBox") and not form.page.is_visible("#zelleBox")
+    assert form.page.inner_text("#dtot") == "$19" and form.page.is_visible("#zelleBox")
 
 
 def test_special_characters_survive(form):
@@ -335,7 +329,7 @@ def test_copy_buttons(browser):
 
 def test_old_error_clears_when_field_is_filled(form):
     """Amit: 'Enter your name.' stayed on screen after autofill filled the name."""
-    form.add(HARI); form.details(name="", pay="Venmo"); form.send()
+    form.add(HARI); form.details(name=""); form.send()
     assert form.page.inner_text("#err2") == "Enter your name."
     form.page.fill("#nm", "Amit Test")          # typing or autofill fires input/change
     assert form.page.is_hidden("#err2") and form.page.inner_text("#err") == ""
@@ -427,7 +421,7 @@ def ship(request, browser):
 
 def test_shipped_order_adds_the_live_price(ship):
     f = ship()
-    f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao", pay="Venmo")
+    f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao")
     assert f.bar() == ("$52.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
     assert f.quotes == [{"action": "shipQuote", "items": "2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz",
                          "city": "Rye", "state": "NY", "zip": "10580"}], "one request, with no name, phone or street"
@@ -437,7 +431,6 @@ def test_shipped_order_adds_the_live_price(ship):
     for want in ("Shipping (USPS Ground Advantage): $10.83", "Total: $52.83", "Ship to: 1 Main St, Rye, NY 10580"):
         assert want in f.wa_message()
     assert f.page.inner_text("#dtot") == "$52.83"
-    assert parse_qs(urlparse(f.page.get_attribute("#vlink", "href")).query)["amount"] == ["52.83"]
 
 
 def test_changing_jars_or_zip_gets_a_new_price(ship):
@@ -666,7 +659,7 @@ def test_shipping_date_skips_weekends_and_holidays(browser):
 
 def test_offer_comes_before_sending_and_makes_one_order(form):
     p = form.page
-    form.add(SARDI); form.details(name="Asha Rao", pay="Venmo"); form.send(offer=None)
+    form.add(SARDI); form.details(name="Asha Rao"); form.send(offer=None)
     assert form.posts == [] and form.whatsapp == [], "nothing is sent while the offer is open"
     assert "Hari Mirch 8 oz for $12" in p.inner_text("#offerText"), "it offers something not in the order"
     form.tap("#offerYes"); p.wait_for_timeout(300)
@@ -674,7 +667,6 @@ def test_offer_comes_before_sending_and_makes_one_order(form):
     assert (d["items"], d["jars"], d["total"], d["due"]) == ("1 x Sardi ka Magic 12 oz; 1 x Hari Mirch 8 oz", 2, 30, "30")
     assert "Total: $30" in form.wa_message() and len(form.whatsapp) == 1
     assert p.inner_text("#dtot") == "$30" and not p.is_visible("#offer") and form.bar()[0] == "$0"
-    assert parse_qs(urlparse(p.get_attribute("#vlink", "href")).query)["amount"] == ["30"]
     form.tap("#paid"); assert "Thank you" in p.inner_text("#paidMsg") and len(form.posts) == 1 and not p.is_visible("#paid")
 
 
