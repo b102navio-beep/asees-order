@@ -772,12 +772,16 @@ def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship)
     ways = f.page.inner_text("#ways")
     assert "$52.83" in ways and "$54.94" in ways
     assert "4% higher" in f.page.inner_text("#cardWhy")
+    assert "Paying by card costs $2.11 more" in f.page.inner_text("#cardWhy") and "Costs $2.11 more" in ways
+    assert "$2.11 more" in f.page.inner_text("#other")
     f.page.check("#ways input[value^=Credit]")
     assert "54.94" in f.page.inner_text("#tot") and "52.83" in f.page.inner_text("#other")
+    assert "$2.11 more than Zelle" in f.page.inner_text("#other") and "$2.11 more than paying by Zelle" in f.page.inner_text("#sum")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
     f.send()
     f.page.wait_for_selector("#clink", state="visible")
     assert f.page.inner_text("#clink") == "Pay $54.94 by card"
+    assert "4% higher than Zelle prices" in f.page.inner_text("#cardNote")
     assert "$54.94" in f.wa_message() and not f.page.is_visible("#paid")
 
 

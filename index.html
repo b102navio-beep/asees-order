@@ -89,7 +89,10 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 #ways input{width:20px;height:20px;margin:0;accent-color:var(--grn)}
 #ways strong{margin-left:auto}
 #cardBox{border:2px solid var(--tur);border-radius:12px;padding:12px;margin:10px 0}
-#cardWhy{margin:10px 0 0;font-weight:600}
+#cardWhy{margin:10px 0;padding:12px;border:2px solid #b45309;border-radius:12px;background:#fff7e6;color:#3b2a10}
+#cardNote{margin:0 0 12px;font-weight:600;color:#8a3d05}
+#cardWhy b{display:block;font-size:1.1em}
+#ways small{display:block;font-weight:600;color:#8a3d05}
 #cardBox .safe{margin:0}
 #other{display:block;margin-top:4px}
 .safe{display:flex;gap:10px;margin:12px 0 0;font-size:14px}
@@ -196,6 +199,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p class="note">In Zelle, send the amount above. No memo needed.</p>
 </div>
 <div id="cardPay" hidden>
+<p id="cardNote"></p>
 <a class="pbtn alt" id="clink" href="#" target="_blank" rel="noopener" hidden></a>
 <p id="cardMsg" role="status" style="margin:8px 0 0"></p>
 <button class="pbtn alt" id="cardAgain" type="button" hidden>Try again</button>
@@ -252,6 +256,7 @@ const PACK_DAYS = 3, ROAD_DAYS = [2,5];
 // price with no separate fee line: Visa and Mastercard ban added fees on debit cards, and New York wants the full card price shown.
 const CARD_ON = false, CARD_PCT = 4;
 const CARD = "Credit or debit card";
+const CARD_NOTE = `Card prices are ${CARD_PCT}% higher than Zelle prices to cover card processing. Pay by Zelle to avoid this.`;
 const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
@@ -318,7 +323,7 @@ const feeName = (how = $("how").value) => ({[PICKUP]:"Pickup",[LOCAL]:"Delivery 
 function summary(L,jars,fee,tot){
  const row = (c,a,b) => `<tr class="${c}"><th scope="row">${a}</th><td>${b}</td></tr>`;
  const extra = $("how").value===LOCAL ? "<br><small>Local delivery, within 5 miles of Allendale</small>" : $("how").value===DROP ? "<br><small>New York and Connecticut</small>" : fee ? `<br><small>${fee.t.replace(/[<>&]/g,"")}</small>` : "";
- return L.map(l=>row("",l.t,"$"+money(l.v))).join("") + row("sub","Jars total","$"+money(jars)) + row("sub",feeName()+extra,feeText(fee)) + row("all",$("how").value===SHIPPED && !fee ? "Total before shipping" : "Total to pay","$"+money(tot));
+ return L.map(l=>row("",l.t,"$"+money(l.v))).join("") + row("sub","Jars total","$"+money(jars)) + row("sub",feeName()+extra,feeText(fee)) + row("all",$("how").value===SHIPPED && !fee ? "Total before shipping" : byCard() ? `Total to pay by card<br><small>$${money(Math.round((tot-totalFor(false))*100)/100)} more than paying by Zelle</small>` : "Total to pay","$"+money(tot));
 }
 // Days without mail: the fixed holidays (on Monday when they fall on a Sunday) and the ones that move.
 function holiday(d){
@@ -352,12 +357,13 @@ function totalFor(card){
 }
 // Both totals, on the ways to pay and in the bar at the bottom.
 function showWays(){
- const plain = totalFor(false), card = totalFor(true);
+ const plain = totalFor(false), card = totalFor(true), more = money(Math.round((card-plain)*100)/100);
  document.querySelectorAll("#ways label").forEach(l=>{ const c = l.dataset.pay===CARD;
-  l.querySelector("strong").textContent = plain ? "$"+money(c?card:plain) : c ? `Card prices` : "Lowest price"; });
- $("cardWhy").textContent = `Card prices are ${CARD_PCT}% higher, because cards cost us more to accept.` + (plain ? ` This order is $${money(card)} by card, or $${money(plain)} by Zelle.` : "");
+  l.querySelector("strong").textContent = plain ? "$"+money(c?card:plain) : c ? "" : "Lowest price";
+  if(c) l.querySelector("small").textContent = plain ? `Costs $${more} more` : `Costs ${CARD_PCT}% more`; });
+ $("cardWhy").innerHTML = `<b>Paying by card costs ${plain ? "$"+more : CARD_PCT+"%"} more</b>` + (plain ? `This order is $${money(card)} by card, or $${money(plain)} by Zelle. ` : "") + CARD_NOTE;
  $("other").hidden = !plain;
- $("other").textContent = byCard() ? `By Zelle: $${money(plain)}` : `By card: $${money(card)}`;
+ $("other").textContent = byCard() ? `Card price: $${more} more than Zelle ($${money(plain)})` : `By card: $${money(card)} ($${more} more)`;
 }
 function render(){
  const L = lines(), jars = Math.round(L.reduce((a,b)=>a+b.v,0)*100)/100, fee = L.length ? charge() : null;
@@ -396,7 +402,7 @@ const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre"
 if(TAKES_CARD){
  $("bandPay").textContent = "Zelle or card";
  $("pay").hidden = true; $("payLabel").hidden = true; $("ways").hidden = false; $("cardWhy").hidden = false;
- $("ways").insertAdjacentHTML("beforeend", [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value}</span><strong></strong></label>`).join(""));
+ $("ways").insertAdjacentHTML("beforeend", [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value}${o.value===CARD?"<small></small>":""}</span><strong></strong></label>`).join(""));
  $("ways").addEventListener("change",e=>{ $("pay").value = e.target.value; $("pay").dispatchEvent(new Event("change",{bubbles:true})); });
 }
 znShow();
@@ -486,7 +492,7 @@ function showPay(o, table){
  $("ca").textContent = "Copy amount";
  $("zelleBox").hidden = o.pay!=="Zelle";
  $("cardPay").hidden = o.pay!==CARD;
- if(o.pay===CARD) cardLink(o);
+ if(o.pay===CARD){ $("cardNote").textContent = CARD_NOTE; cardLink(o); }
  lastWa = $("walink").href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
 }
 
