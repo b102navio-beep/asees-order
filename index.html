@@ -198,6 +198,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <div id="cardPay" hidden>
 <a class="pbtn alt" id="clink" href="#" target="_blank" rel="noopener" hidden></a>
 <p id="cardMsg" role="status" style="margin:8px 0 0"></p>
+<button class="pbtn alt" id="cardAgain" type="button" hidden>Try again</button>
 <p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b></span></p>
 </div>
 <a class="pbtn" id="walink" href="#" target="_blank" rel="noopener" style="background:#1f8f4e">Send order on WhatsApp</a>
@@ -246,9 +247,10 @@ const zipFits = (state,zip) => SHIP_ZIPS[state].split(",").some(r=>{ const [a,b]
 const PACK_DAYS = 3, ROAD_DAYS = [2,5];
 // The offer shown before an order is sent: the first one the customer doesn't have yet, at full price.
 // Paying by card (Shopify checkout). false = customers don't see it; opening the page with ?cardtest=1 shows it for testing.
+// Keep CARD_PCT in step with CardPay.gs in the order sheet's script.
 // Card and Zelle prices are always shown side by side, on every item and total, and card orders are billed at the card
 // price with no separate fee line: Visa and Mastercard ban added fees on debit cards, and New York wants the full card price shown.
-const CARD_ON = false, CARD_PCT = 3;
+const CARD_ON = false, CARD_PCT = 4;
 const CARD = "Credit or debit card";
 const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
@@ -353,7 +355,7 @@ function showWays(){
  const plain = totalFor(false), card = totalFor(true);
  document.querySelectorAll("#ways label").forEach(l=>{ const c = l.dataset.pay===CARD;
   l.querySelector("strong").textContent = plain ? "$"+money(c?card:plain) : c ? `Card prices` : "Lowest price"; });
- $("cardWhy").textContent = `Card prices are ${CARD_PCT}% higher, to cover what card companies charge us.` + (plain ? ` This order is $${money(card)} by card, or $${money(plain)} by Zelle.` : "");
+ $("cardWhy").textContent = `Card prices are ${CARD_PCT}% higher, because cards cost us more to accept.` + (plain ? ` This order is $${money(card)} by card, or $${money(plain)} by Zelle.` : "");
  $("other").hidden = !plain;
  $("other").textContent = byCard() ? `By Zelle: $${money(plain)}` : `By card: $${money(card)}`;
 }
@@ -454,7 +456,7 @@ function sendOrder(){
  oid = newId();
  const pay=$("pay").value, zn = pay==="Zelle" ? $("zn").value.trim() : "";
  const o = {oid, name:nm, phone:ph, items:L, jars, fee, tot, zelleName:zn, how, address:ad, pay, notes:nt};
- logOrder(o); showPay(o, summary(L,jars,fee,tot));
+ o.saved = logOrder(o); showPay(o, summary(L,jars,fee,tot));
  if(window.asees) asees.sent();
  remember(dupKey);
  $("paid").hidden = pay===CARD; $("paidMsg").textContent = "";
@@ -471,7 +473,7 @@ function newId(){
  const d = new Date();
  return "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
 }
-const post = (body, mode="no-cors") => fetch(LOG, {method:"POST", mode, keepalive:true, body:JSON.stringify(body)});
+const post = body => fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body:JSON.stringify(body)});
 function logOrder(o){
  return post({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:""}).then(()=>true, ()=>false);
 }
@@ -490,13 +492,18 @@ function showPay(o, table){
 
 // The Shopify payment page for one order. The sheet's script works out the price itself; the page only gets the link.
 function cardLink(o){
- const go = $("clink"), msg = $("cardMsg");
- go.hidden = true; msg.textContent = "Getting your secure payment page...";
- post({action:"cardLink", oid:o.oid}, "cors").then(r=>r.json()).then(d=>{
+ const go = $("clink"), msg = $("cardMsg"), again = $("cardAgain");
+ go.hidden = again.hidden = true; msg.textContent = "Getting your secure payment page...";
+ const stop = new AbortController(), t = setTimeout(()=>stop.abort(), 45000);
+ // The script reads the order from the sheet, so wait until it is saved there.
+ o.saved.then(()=>fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify({action:"cardLink", oid:o.oid})})).then(r=>r.json()).then(d=>{
   if(oid!==o.oid) return;
   if(!d || !d.ok || !/^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(d.url||"")) throw 0;
   go.href = d.url; go.textContent = `Pay $${money(o.tot)} by card`; go.hidden = false; msg.textContent = "";
- }).catch(()=>{ if(oid===o.oid) msg.textContent = "We couldn't open the card page. Your order is saved, and we'll send you a payment link on WhatsApp."; });
+ }).catch(()=>{ if(oid!==o.oid) return;
+  msg.textContent = "We couldn't open the card page. Try again, or wait for us to send you a payment link on WhatsApp.";
+  again.hidden = false; again.onclick = ()=>cardLink(o);
+ }).finally(()=>clearTimeout(t));
 }
 $("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
 

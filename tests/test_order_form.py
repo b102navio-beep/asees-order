@@ -762,23 +762,23 @@ def card_form(ship, reply):
     f.add(SARDI)
     p.fill("#nm", "Test Customer"); p.fill("#ph", "(914) 555-0100")
     p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580")
-    p.wait_for_function("document.querySelector('#other').textContent.includes('54.41')")
+    p.wait_for_function("document.querySelector('#other').textContent.includes('54.94')")
     return f
 
 
 def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship):
     f = card_form(ship, {"ok": True, "url": "https://www.aseesfoodsllc.com/1/invoices/x"})
-    assert "$12 Zelle" in f.page.inner_text("#menu") and "$12.36 card" in f.page.inner_text("#menu")
+    assert "$12 Zelle" in f.page.inner_text("#menu") and "$12.48 card" in f.page.inner_text("#menu")
     ways = f.page.inner_text("#ways")
-    assert "$52.83" in ways and "$54.41" in ways
-    assert "3% higher" in f.page.inner_text("#cardWhy")
+    assert "$52.83" in ways and "$54.94" in ways
+    assert "4% higher" in f.page.inner_text("#cardWhy")
     f.page.check("#ways input[value^=Credit]")
-    assert "54.41" in f.page.inner_text("#tot") and "52.83" in f.page.inner_text("#other")
+    assert "54.94" in f.page.inner_text("#tot") and "52.83" in f.page.inner_text("#other")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
     f.send()
     f.page.wait_for_selector("#clink", state="visible")
-    assert f.page.inner_text("#clink") == "Pay $54.41 by card"
-    assert "$54.41" in f.wa_message() and not f.page.is_visible("#paid")
+    assert f.page.inner_text("#clink") == "Pay $54.94 by card"
+    assert "$54.94" in f.wa_message() and not f.page.is_visible("#paid")
 
 
 @pytest.mark.parametrize("reply", [{"ok": False}, {"ok": True, "url": "https://aseesfoodsllc.com.evil.test/x"}])
@@ -787,4 +787,4 @@ def test_card_page_down_keeps_the_order(ship, reply):
     f.page.check("#ways input[value^=Credit]")
     f.send()
     f.page.wait_for_function("document.querySelector('#cardMsg').textContent.includes('payment link on WhatsApp')")
-    assert not f.page.is_visible("#clink")
+    assert not f.page.is_visible("#clink") and f.page.is_visible("#cardAgain")
