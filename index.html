@@ -132,9 +132,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .sum .sub th,.sum .sub td{font-weight:700}
 .sum small{font-weight:400}
 .sum .all th,.sum .all td{border-bottom:0;font-weight:700;font-size:20px;color:var(--chi)}
-.free{flex-basis:100%;font-size:14px;font-weight:600}
-.free i{display:block;height:8px;margin-top:5px;border-radius:4px;background:rgba(255,255,255,.28);overflow:hidden}
-.free i::before{content:"";display:block;height:100%;width:var(--p,0%);background:#f0c94a;transition:width .3s}
 .btn{border:0;border-radius:10px;padding:0 18px;font-weight:600;background:#fff;color:var(--grn)}
 #err{color:var(--chi);font-weight:600;min-height:1.5em}
 </style>
@@ -145,7 +142,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </section>
 <p id="err" role="alert"></p>
 <div class="total">
-<div class="free" id="free" hidden><span id="freeText" role="status"></span><i aria-hidden="true"></i></div>
 <div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small><br><small id="split"></small></div>
 <p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
@@ -222,7 +218,6 @@ const SHIP = SHIP_ON || new URLSearchParams(location.search).get("shiptest")==="
 const SHIP_ZIPS = Object.fromEntries("AL 350-369;AR 716-729;AZ 850-865;CA 900-961;CO 800-816;CT 060-069;DC 200-205;DE 197-199;FL 320-349;GA 300-319,398-399;IA 500-528;ID 832-838;IL 600-629;IN 460-479;KS 660-679;KY 400-427;LA 700-714;MA 010-027,055-055;MD 206-219;ME 039-049;MI 480-499;MN 550-567;MO 630-658;MS 386-397;MT 590-599;NC 270-289;ND 580-588;NE 680-693;NH 030-038;NJ 070-089;NM 870-884;NV 889-898;NY 005-005,063-063,100-149;OH 430-459;OK 730-749;OR 970-979;PA 150-196;RI 028-029;SC 290-299;SD 570-577;TN 370-385;TX 733-733,750-799,885-885;UT 840-847;VA 201-201,220-246;VT 050-059;WA 980-994;WI 530-549;WV 247-268;WY 820-834".split(";").map(x=>x.split(" ")));
 const SHIP_STATES = Object.keys(SHIP_ZIPS);
 const zipFits = (state,zip) => SHIP_ZIPS[state].split(",").some(r=>{ const [a,b] = r.split("-").map(Number), n = Number(zip.slice(0,3)); return n>=a && n<=b; });
-const FREE_SHIP = 100; // jars total, in dollars, from which shipping is free
 // Dates shown to customers: working days to pack an order, then the carrier's working days on the road.
 const PACK_DAYS = 3, ROAD_DAYS = [2,5];
 // The offer after paying, first one the customer doesn't have yet. Full price, no extra shipping.
@@ -248,8 +243,6 @@ const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
 const jarCount = () => lines().reduce((a,b)=>a+b.c,0);
 // The live quote from Shopify. It only counts for the exact jars, city, state and ZIP it was made for.
-const jarsTotal = () => lines().reduce((a,b)=>a+b.v,0);
-const freeShip = () => $("how").value===SHIPPED && jarsTotal()>=FREE_SHIP;
 let quote = null, asking = "", shipErr = "", shipTimer = 0;
 const QUOTE_LIFE = 10*60*1000;
 const shipKey = () => JSON.stringify([lines().map(l=>l.t), $("sc").value.trim().toLowerCase(), $("ss").value, zip5("sz")]);
@@ -257,7 +250,7 @@ const shipReady = () => jarCount()>0 && !!$("sc").value.trim() && !!$("ss").valu
 const validQuote = () => quote && quote.key===shipKey() && Date.now()-quote.at<QUOTE_LIFE ? quote : null;
 function askShip(){
  clearTimeout(shipTimer);
- if($("how").value!==SHIPPED || freeShip() || !shipReady() || validQuote() || asking===shipKey()) return;
+ if($("how").value!==SHIPPED || !shipReady() || validQuote() || asking===shipKey()) return;
  const key = asking = shipKey(); shipErr = ""; render();
  const stop = new AbortController(), t = setTimeout(()=>stop.abort(), 25000);
  // Only the jars, city, state and ZIP are sent for a price, never the name, phone or street.
@@ -278,7 +271,6 @@ function shipSoon(){
 function charge(){
  const how = $("how").value, s = how===SHIPPED ? validQuote() : null;
  if(how===LOCAL) return {v:LOCAL_FEE, t:LOCAL};
- if(freeShip()) return {v:0, t:`Free shipping on $${FREE_SHIP} or more`};
  return s ? {v:s.price, t:`Shipping (${s.service})`} : null;
 }
 // What the customer pays for getting the jars, in words. A shipping price that isn't in yet is never shown as free.
@@ -311,7 +303,6 @@ function howCost(){
  if(how===LOCAL) return `Local delivery is $${LOCAL_FEE}, within 5 miles of Allendale, NJ.`;
  if(how===DROP) return "Free drop-off for customers in New York and Connecticut.";
  if(how!==SHIPPED) return "Pickup is free.";
- if(freeShip()) return "Shipping is free on this order.";
  if(jarCount() && s) return `Shipping: $${money(s.price)} by ${s.service}.`;
  return asking ? "Getting the shipping price..." : shipErr || "Add your jars, city, state and ZIP code to see the shipping price.";
 }
@@ -324,10 +315,6 @@ function render(){
  $("sumBox").hidden = !L.length; $("sum").innerHTML = L.length ? summary(L,jars,fee,tot) : "";
  $("howMsg").textContent = howMessage();
  document.querySelectorAll(".pack button").forEach(b=>b.setAttribute("aria-pressed", String(q[b.dataset.k]===Number(b.dataset.n))));
- const left = FREE_SHIP-jars;
- $("free").hidden = $("how").value!==SHIPPED || !L.length;
- $("free").style.setProperty("--p", Math.min(100, jars/FREE_SHIP*100)+"%");
- $("freeText").textContent = left>0 ? `$${money(left)} more for free shipping` : "You have free shipping";
  const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s]}))).filter(x=>!q[x.k]).slice(0,3);
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for $${x.p}">+ ${x.t} · $${x.p}</button>`).join("");

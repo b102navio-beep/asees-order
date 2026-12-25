@@ -634,27 +634,13 @@ def test_add_ons_add_what_is_missing(form):
     assert not any("Sardi" in n for n in p.locator("#addons button").all_inner_texts())
 
 
-def test_free_shipping_bar_and_free_shipping(ship):
+def test_big_shipped_orders_pay_the_quoted_price(ship):
     f = ship(); p = f.page
-    assert not p.is_visible("#free")
-    f.add(SARDI, 5); f.ship_to()
-    assert p.inner_text("#freeText") == "$10 more for free shipping" and f.bar()[0] == "$100.83"
-    n = len(f.quotes)
-    f.add(SARDI); p.wait_for_timeout(1000)
-    assert p.inner_text("#freeText") == "You have free shipping" and f.bar()[0] == "$108"
-    assert rows(f, "#sum")[2][1] == "Free" and rows(f, "#sum")[3] == ["Total to pay", "$108"]
-    assert len(f.quotes) == n, "a free order needs no price"
+    f.add(SARDI, 6); f.ship_to()  # $108 of jars
+    assert f.bar()[0] == "$118.83" and rows(f, "#sum")[3] == ["Total to pay", "$118.83"]
+    assert "free shipping" not in p.inner_text("body").lower() and "shipping is free" not in p.inner_text("body").lower()
     f.send()
-    assert f.posts[0]["total"] == 108 and "Shipping charge: Free" in f.wa_message()
-    p.select_option("#how", "Pickup"); assert not p.is_visible("#free")
-
-
-def test_exactly_100_ships_free_and_99_does_not(ship):
-    f = ship(); f.page.select_option("#how", "Ship to me")
-    f.add(OG_12, 4); f.add(SARDI, 2)  # $100
-    assert f.page.inner_text("#freeText") == "You have free shipping" and rows(f, "#sum")[3][1] == "Free"
-    f.remove(OG_12); f.add(OG_12, 0)
-    assert f.page.inner_text("#freeText") == "$16 more for free shipping" and rows(f, "#sum")[3][1] == "Price to come"
+    assert f.posts[0]["total"] == 118.83 and "$10.83" in f.wa_message()
 
 
 @pytest.mark.parametrize("how,cost,when", [("Pickup", "Pickup is free.", "ready by"), ("Local delivery", "$7", "ready by"),
@@ -728,12 +714,12 @@ def test_paid_button_goes_away_and_the_offer_does_not_come_back(form):
     assert not p.is_visible("#paid") and not p.is_visible("#offer")
 
 
-def test_free_shipping_order_still_checks_the_zip(ship):
+def test_big_order_checks_the_zip(ship):
     f = ship(USPS)
     f.add(SARDI, 6); f.ship_to(zip_="90001"); f.send()
     assert f.posts == [] and "doesn't match the state" in f.page.inner_text("#err")
-    f.page.fill("#sz", "10580"); f.send()
-    assert len(f.posts) == 1 and f.posts[0]["total"] == 108
+    f.ship_to(); f.send()
+    assert len(f.posts) == 1 and f.posts[0]["total"] == 118.83
 
 
 def test_offer_keeps_the_first_order_in_reach(form):
