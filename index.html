@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Asees Foods – Order</title>
 <meta property="og:title" content="Asees Foods – Order">
-<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles, and OG Masala sauce. Order on WhatsApp, pay by Zelle or Venmo.">
+<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles, and OG Masala sauce. Order on WhatsApp, pay by Zelle.">
 <meta property="og:image" content="https://order.aseesfoodsllc.com/og.jpg">
 <meta property="og:url" content="https://order.aseesfoodsllc.com/">
 <meta property="og:type" content="website">
 <link rel="icon" href="logo.png">
-<meta name="claude:search" content="An order form for homemade Indian pickles. Customers pick jars and sizes, see a running total, send the order as a WhatsApp message, then pay by Venmo or Zelle. White page with the brand's chilli-plant logo, red italic serif names, green bands and a gold rule, with each jar's label shown, like a small food shop's online order sheet.">
+<meta name="claude:search" content="An order form for homemade Indian pickles. Customers pick jars and sizes, see a running total, send the order as a WhatsApp message, then pay by Zelle. White page with the brand's chilli-plant logo, red italic serif names, green bands and a gold rule, with each jar's label shown, like a small food shop's online order sheet.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600;1,700&family=Montserrat:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light;--bg:#ffffff;--ink:#2e2a24;--mute:#6b6258;--tur:#c9a227;--chi:#b5211b;--grn:#2f5e35;--line:#e8e2d6;--card:#ffffff}
@@ -35,7 +35,7 @@ header img{display:block;width:min(420px,100%);height:auto;margin:0 auto}
 <header><div class="wrap">
 <h1><img src="logo.png" alt="Asees Foods — A blessing in every jar" width="900" height="281"></h1>
 </div></header>
-<div class="band"><b>ORDER FORM</b><br><span>Pick your jars, send the order on WhatsApp, then pay by Zelle or Venmo.</span></div>
+<div class="band"><b>ORDER FORM</b><br><span>Pick your jars, send the order on WhatsApp, then pay by Zelle.</span></div>
 <style>
 .trust{list-style:none;margin:0 auto;padding:14px 18px 10px;max-width:760px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:13px;line-height:1.35;font-weight:600}
 .trust svg{display:block;width:26px;height:26px;margin:0 auto 4px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -165,10 +165,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p class="due" id="dtot"></p>
 <table class="sum" id="dsum" style="margin-bottom:12px"></table>
 <p>Order <b id="oid"></b>. No note or memo needed, we match your payment automatically.</p>
-<div id="venmoBox" hidden>
-<a class="pbtn" id="vlink" href="#">Pay with Venmo</a>
-<p class="note">Opens Venmo with the amount filled in. Just confirm.</p>
-</div>
 <div id="zelleBox" hidden>
 <a class="pbtn" id="zlink" href="https://enroll.zellepay.com/qr-codes?data=ewogICJhY3Rpb24iIDogInBheW1lbnQiLAogICJuYW1lIiA6ICJBU0VFUyBGT09EUyBMTEMiLAogICJ0b2tlbiIgOiAiYXNlZXNmb29kcyIKfQ==" target="_blank" rel="noopener">Pay with Zelle</a>
 <p class="note">Opens Zelle's page for ASEES FOODS LLC. If your bank app doesn't open, use the QR code or Zelle tag below.</p>
@@ -199,7 +195,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 
 <script>
 {
-const VENMO = "Geetu-A";     // Venmo username, without @ (empty = Venmo hidden)
 const ZELLE = "aseesfoods";  // ASEES FOODS LLC Zelle tag
 const WA = "15512976601";
 const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
@@ -242,7 +237,7 @@ $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}" al
  Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · $${it.p[s]}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack" role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${it.p[s]*n}</b></button>`).join("")}</div></div>`).join("")
 }</div></div>`).join("");
 
-$("pay").innerHTML = (VENMO ? ["Zelle","Venmo"] : ["Zelle"]).map(p=>`<option>${p}</option>`).join("");
+$("pay").innerHTML = ["Zelle"].map(p=>`<option>${p}</option>`).join("");
 
 function lines(){
  return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:v*ITEMS[i].p[s],c:v*jarsIn(s)}});
@@ -430,8 +425,7 @@ function showPay(o, table){
  dueStr = money(o.tot);
  $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
  $("ca").textContent = "Copy amount";
- $("venmoBox").hidden = o.pay!=="Venmo"; $("zelleBox").hidden = o.pay!=="Zelle";
- if(VENMO) $("vlink").href = `https://venmo.com/u/${encodeURIComponent(VENMO)}?txn=pay&amount=${dueStr}&note=${encodeURIComponent("ASEES order "+o.oid)}`;
+ $("zelleBox").hidden = o.pay!=="Zelle";
  lastWa = $("walink").href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
 }
 
