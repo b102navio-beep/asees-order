@@ -669,9 +669,9 @@ def test_shipping_date_skips_weekends_and_holidays(browser):
     f = ShipForm(browser, "desktop", [USPS])
     f.page.clock.set_fixed_time("2026-12-30T12:00:00"); f.page.goto(URL)
     f.add(NIMBU); f.ship_to()
-    # Working days from Wed Dec 30: Dec 31, Jan 4, 5, 6, 7 (packed), 8, 11 (first), 12, 13, 14 (last)
+    # Working days from Wed Dec 30: Dec 31, Jan 4, 5 (packed), 6, 7 (first), 8, 11, 12 (last)
     msg = f.page.inner_text("#howMsg")
-    assert msg == "Shipping: $10.83 by USPS Ground Advantage. Estimated arrival: Mon, Jan 11 to Thu, Jan 14."
+    assert msg == "Shipping: $10.83 by USPS Ground Advantage. Estimated arrival: Thu, Jan 7 to Tue, Jan 12."
     f.close()
 
 
