@@ -65,10 +65,6 @@ h2{font-size:26px;margin-bottom:12px}
 .pack button[aria-pressed=true]{border-color:var(--grn);background:#eef4ee;box-shadow:inset 0 0 0 1px var(--grn)}
 .addons[hidden],.pbtn[hidden]{display:none!important}
 .addons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#offer{border:0;border-radius:14px;padding:20px;max-width:min(92vw,420px);color:var(--ink)}
-#offer::backdrop{background:rgba(0,0,0,.5)}
-#offer h2{margin-top:0}
-#offer .pbtn{width:100%}
 .addons button,.ask button{border:1px solid var(--grn);border-radius:10px;background:#fff;color:var(--grn);font-weight:600;font-size:14px;padding:6px 12px}
 .sizes{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
 .sz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 100%}
@@ -95,6 +91,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 #cardWhy b{display:block;font-size:1.1em}
 #ways small{display:block;font-weight:600;color:#8a3d05}
 #cardBox .safe{margin:0}
+#meClear{border:0;background:none;padding:0 4px;color:var(--grn);font-weight:600;text-decoration:underline}
 #other{display:block;margin-top:4px}
 .safe{display:flex;gap:10px;margin:12px 0 0;font-size:14px}
 .safe svg{flex:none;width:26px;height:26px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linejoin:round}
@@ -110,6 +107,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <section>
 <h2>Your details</h2>
 <form id="f" novalidate>
+<p class="note" id="meNote" hidden>Filled in from your last order on this device. <button type="button" id="meClear">Clear my details</button></p>
 <div class="row">
 <div><label for="nm">Name</label><input id="nm" autocomplete="name" required></div>
 <div><label for="ph">WhatsApp number</label><input id="ph" type="tel" autocomplete="tel" required></div>
@@ -129,8 +127,8 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <label for="sa">Street address</label><input id="sa" autocomplete="address-line1">
 <div class="row">
 <div><label for="sc">City</label><input id="sc" autocomplete="address-level2"></div>
-<div><label for="ss">State</label><select id="ss" autocomplete="address-level1"><option value="">Choose</option></select></div>
 <div><label for="sz">ZIP code</label><input id="sz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
+<div><label for="ss">State</label><select id="ss" autocomplete="address-level1"><option value="">Choose</option></select></div>
 </div>
 </div>
 <label for="pay" id="payLabel">Pay with</label>
@@ -167,7 +165,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <section id="sumBox" hidden>
 <h2>Your order</h2>
 <table class="sum" id="sum"></table>
-<div id="addBox" hidden><p style="margin:14px 0 0;font-weight:600">Add another jar?</p><div class="addons" id="addons"></div></div>
+<div id="addBox" hidden><p style="margin:14px 0 0;font-weight:600">Add another jar? It goes in the same order, so you pay once.</p><div class="addons" id="addons"></div></div>
 </section>
 <p id="err" role="alert"></p>
 <div class="total">
@@ -203,7 +201,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </div>
 <div id="cardPay" hidden>
 <p id="cardNote"></p>
-<a class="pbtn alt" id="clink" href="#" target="_blank" rel="noopener" hidden></a>
+<a class="pbtn alt" id="clink" href="#" hidden></a>
 <p id="cardMsg" role="status" style="margin:8px 0 0"></p>
 <button class="pbtn alt" id="cardAgain" type="button" hidden>Try again</button>
 <p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b></span></p>
@@ -223,12 +221,6 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </div>
 </section>
 </main>
-<dialog id="offer" aria-labelledby="offerHead">
-<h2 id="offerHead">Before you send</h2>
-<p id="offerText" role="status"></p>
-<button class="pbtn" id="offerYes" type="button"></button>
-<button class="pbtn alt" id="offerNo" type="button"></button>
-</dialog>
 
 <script>
 {
@@ -256,7 +248,6 @@ const SHIP_STATES = Object.keys(SHIP_ZIPS);
 const zipFits = (state,zip) => SHIP_ZIPS[state].split(",").some(r=>{ const [a,b] = r.split("-").map(Number), n = Number(zip.slice(0,3)); return n>=a && n<=b; });
 // Dates shown to customers: working days to pack an order, then the carrier's working days on the road.
 const PACK_DAYS = 3, ROAD_DAYS = [2,5];
-// The offer shown before an order is sent: the first one the customer doesn't have yet, at full price.
 // Paying by card (Shopify checkout). false = customers don't see it; opening the page with ?cardtest=1 shows it for testing.
 // Keep CARD_PCT in step with CardPay.gs in the order sheet's script.
 // Card and Zelle prices are always shown side by side, on every item and total, and card orders are billed at the card
@@ -267,13 +258,8 @@ const CARD_NOTE = `Card prices are ${CARD_PCT}% higher than Zelle prices to cove
 const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
-const OFFER = ["1|12 oz","2|8 oz","0|8 oz"];
-const itemName = k => { const [i,s] = k.split("|"); return `${ITEMS[i].n} ${s}`; };
-const itemPrice = k => { const [i,s] = k.split("|"); return ITEMS[i].p[s]; };
 const byCard = () => TAKES_CARD && $("pay").value===CARD;
 const bothPrices = v => TAKES_CARD ? `$${money(v)} (card $${money(cardPrice(v))})` : `$${money(v)}`;
-// offerStep: "" (closed), "ask", "price" (waiting for the new shipping price), "ready" or "failed".
-let offerKey = "", offerStep = "", offered = false, quoteBefore = null;
 const HEARD = ["Friend or family","WhatsApp","Instagram","Google","Other"];
 const PICKUP = "Pickup", LOCAL = "Local delivery", DROP = "Drop-off (NY and CT)", SHIPPED = "Ship to me";
 const q = {};
@@ -385,7 +371,6 @@ function render(){
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for ${bothPrices(x.p)}">+ ${x.t} · ${bothPrices(x.p)}</button>`).join("");
  if(TAKES_CARD) showWays();
- if(offerStep==="price") offerPriced(jars,fee,tot);
  return {L,tot,fee,jars};
 }
 ["menu","addons"].forEach(id=>$(id).addEventListener("click",e=>{
@@ -402,7 +387,27 @@ function render(){
 SHIP_STATES.forEach(s=>$("ss").add(new Option(s)));
 function howChanged(){ $("addrBox").hidden = $("how").value!==LOCAL; $("shipBox").hidden = $("how").value!==SHIPPED; shipSoon(); }
 $("how").addEventListener("change",howChanged);
+// The ZIP code picks the state, unless the customer already picked one. Some ZIP areas cross a state line: no guess there.
+let ownState = false;
+$("ss").addEventListener("change",()=>{ ownState = true; });
+$("sz").addEventListener("input",()=>{
+ if(ownState || !zip5("sz")) return;
+ const fit = SHIP_STATES.filter(s=>zipFits(s, zip5("sz"))); $("ss").value = fit.length===1 ? fit[0] : "";
+});
 ["sc","ss","sz"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev, shipSoon)));
+// A returning customer's details, from the last order placed on this device. They stay on the device.
+const ME = ["nm","ph","how","ad","dz","sa","sc","ss","sz","zn"];
+const device = () => localStorage, visit = () => sessionStorage; // read late: some browsers refuse them
+const saved = (store,k) => { try { return JSON.parse(store().getItem(k)); } catch(e){ return null; } };
+const save = (store,k,v) => { try { v ? store().setItem(k, JSON.stringify(v)) : store().removeItem(k); } catch(e){} };
+const readMe = () => Object.fromEntries(ME.map(id=>[id,$(id).value]));
+function fillMe(me){ ME.forEach(id=>{ const v = me[id]; if(typeof v==="string" && (id!=="how" || [...$("how").options].some(o=>o.value===v))) $(id).value = v; }); }
+const me = saved(device,"asees_me");
+if(me){ fillMe(me); $("meNote").hidden = false; }
+$("meClear").addEventListener("click",()=>{
+ save(device,"asees_me",null); ME.forEach(id=>{ if(id!=="how") $(id).value = ""; });
+ ownState = false; $("meNote").hidden = true; clearErr(); shipSoon(); $("nm").focus();
+});
 howChanged(); // show the boxes that go with the starting choice
 let oid = "", dueStr = "", lastWa = "", sent = false;
 const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
@@ -463,14 +468,13 @@ function sendOrder(){
   const m = `You already sent this order as ${prev.id}. Tap Send again only if you want a second, separate order.`;
   $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = false; return;
  }
- // One offer an order, before it is sent, so there is one order and one payment.
- if(!offered && openOffer()) return;
- dupOk = ""; offered = false;
+ dupOk = "";
  // A card order that isn't paid yet keeps its number, so changing it can't leave two payment pages open.
  if(cardOpen && !byCard()) cardStop();
  oid = cardOpen ? cardOpen.oid : newId();
  const pay=$("pay").value, zn = pay==="Zelle" ? $("zn").value.trim() : "";
  const o = {oid, name:nm, phone:ph, items:L, jars, fee, tot, zelleName:zn, how, address:ad, pay, notes:nt};
+ save(device,"asees_me",readMe());
  if(pay===CARD){ o.dupKey = dupKey; return cardStart(o, summary(L,jars,fee,tot)); }
  logOrder(o); showPay(o, summary(L,jars,fee,tot));
  if(window.asees) asees.sent();
@@ -513,7 +517,8 @@ function showPay(o, table){
 
 // ---- card orders: paid first, then placed. Until Shopify says it is paid, the order is not in our order sheet,
 // nobody is told about it, and the customer isn't asked to send it on WhatsApp.
-let cardOpen = null, cardTimer = 0, checking = false; // cardOpen = {oid, key, o}: the order whose payment page is open
+// The payment page opens in this same tab. The order waits in the tab's own storage, so coming back finds it again.
+let cardOpen = null, cardTimer = 0, checking = false; // cardOpen = {oid, key, o, table, url, q, me}: the order whose payment page is open
 function ask(body, ms = 45000){
  const stop = new AbortController(), t = setTimeout(()=>stop.abort(), ms);
  return fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify(body)}).then(r=>r.json()).finally(()=>clearTimeout(t));
@@ -521,21 +526,37 @@ function ask(body, ms = 45000){
 function cardStart(o, table){
  // Only this page knows the key, so nobody else can look up or cancel the order.
  const key = cardOpen ? cardOpen.key : [...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
- cardOpen = {oid:o.oid, key, o};
- showPay(o, table); $("cardNote").textContent = CARD_NOTE; $("done").hidden = false;
- cardLink(cardOpen); $("done").scrollIntoView({behavior:"smooth"});
+ cardOpen = {oid:o.oid, key, o, table, q:{...q}, me:readMe()};
+ cardShow(cardOpen); cardLink(cardOpen);
+}
+function cardShow(c){
+ showPay(c.o, c.table); $("cardNote").textContent = CARD_NOTE; $("done").hidden = false;
+ $("done").scrollIntoView({behavior:"smooth"});
+}
+// The button is for customers who come back without paying.
+function cardWait(c){
+ $("clink").href = c.url; $("clink").textContent = `Pay $${money(c.o.tot)} by card`; $("clink").hidden = false;
+ $("cardMsg").textContent = "Your order isn't placed until you pay. If the payment page didn't open, tap the button.";
+ clearInterval(cardTimer); cardTimer = setInterval(()=>cardCheck(c), 6000);
+}
+// Back from the payment page, when the browser loaded this page afresh.
+function cardReturn(){
+ const c = TAKES_CARD && saved(visit,"asees_card"); if(!c || !c.url) return;
+ cardOpen = c; Object.assign(q, c.q); fillMe(c.me); $("nt").value = c.o.notes;
+ Object.keys(q).forEach(k=>{ const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = q[k]; });
+ document.querySelector(`#ways input[value="${CARD}"]`).checked = true; $("pay").value = CARD; znShow(); howChanged();
+ cardShow(c); cardWait(c); cardCheck(c);
 }
 // The sheet's script works out the price itself; the page only gets the link.
 function cardLink(c){
- const go = $("clink"), msg = $("cardMsg"), again = $("cardAgain");
- clearInterval(cardTimer); go.hidden = again.hidden = true; msg.textContent = "Getting your secure payment page...";
+ const msg = $("cardMsg"), again = $("cardAgain");
+ clearInterval(cardTimer); $("clink").hidden = again.hidden = true; msg.textContent = "Opening your secure payment page...";
  ask({action:"cardOrder", key:c.key, ...orderBody(c.o)}).then(d=>{
   if(cardOpen!==c) return;
   if(d && d.state==="paid") return cardDone(c);
   if(!d || !d.ok || !/^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(d.url||"")) throw 0;
-  go.href = d.url; go.textContent = `Pay $${money(c.o.tot)} by card`; go.hidden = false;
-  msg.textContent = "The payment page opens in a new tab. Come back here after you pay.";
-  cardTimer = setInterval(()=>cardCheck(c), 6000);
+  c.url = d.url; save(visit,"asees_card",c); cardWait(c);
+  location.href = c.url;
  }).catch(()=>{
   if(cardOpen!==c) return;
   msg.textContent = "We couldn't open the card page, so your order isn't placed yet. Try again, or pay by Zelle.";
@@ -554,9 +575,10 @@ function cardCheck(c){
   }
  }).catch(()=>{}).finally(()=>{ checking = false; });
 }
-document.addEventListener("visibilitychange",()=>{ if(cardOpen && !$("clink").hidden) cardCheck(cardOpen); });
+const cardLook = ()=>{ if(cardOpen && !$("clink").hidden) cardCheck(cardOpen); };
+document.addEventListener("visibilitychange",cardLook); window.addEventListener("pageshow",cardLook);
 function cardDone(c){
- clearInterval(cardTimer); cardOpen = null;
+ clearInterval(cardTimer); cardOpen = null; save(visit,"asees_card",null);
  $("dsum").querySelector(".all th").textContent = "Total paid by card";
  $("dhead").textContent = "Paid, thank you"; $("cardPay").hidden = true; $("oidNote").textContent = "";
  $("cardOk").textContent = `We received your card payment of $${money(c.o.tot)}. Your order is confirmed.`; $("cardOk").hidden = false;
@@ -569,62 +591,11 @@ function cardDone(c){
 }
 // Closes the payment page of an order that won't be paid by card.
 function cardStop(){
- const c = cardOpen; cardOpen = null; clearInterval(cardTimer);
+ const c = cardOpen; cardOpen = null; clearInterval(cardTimer); save(visit,"asees_card",null);
  if(c) post({action:"cardCancel", oid:c.oid, key:c.key}).catch(()=>{});
 }
 $("cardBack").addEventListener("click",()=>{ cardStop(); $("done").hidden = true; $("ways").scrollIntoView({behavior:"smooth",block:"center"}); });
 $("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
-
-// ---- one-tap offer, before the order is sent
-function openOffer(){
- offerKey = OFFER.find(k=>!q[k]) || "";
- if(!offerKey || !$("offer").showModal) return false;
- offered = true; offerStep = "ask";
- $("offerText").textContent = `Want to add one ${itemName(offerKey)} for ${bothPrices(itemPrice(offerKey))}? It goes in the same order, so you pay once.`;
- offerButtons(`Yes, add it for $${money(byCard()?cardPrice(itemPrice(offerKey)):itemPrice(offerKey))}`, byCard() ? "No, continue to payment" : "No, send my order");
- $("offer").showModal();
- return true;
-}
-function offerButtons(yes, no){
- $("offerYes").textContent = yes; $("offerYes").hidden = !yes;
- $("offerNo").textContent = no; $("offerNo").hidden = !no;
-}
-function setOffered(n){ q[offerKey] = n; const [i,s] = offerKey.split("|"); $(oidOf(i,s)).textContent = n; }
-function closeOffer(){ offerStep = ""; $("offer").close(); }
-// Runs on each redraw while the shipping price for the bigger order is on its way.
-function offerPriced(jars, fee, tot){
- if(fee){
-  offerStep = "ready";
-  $("offerText").textContent = `Added. Your total is now $${money(tot)}: jars $${money(jars)} + shipping $${money(fee.v)}.`;
-  offerButtons(byCard() ? "Continue to payment" : "Send order", "");
- } else if(!asking && shipErr){
-  offerStep = "failed";
-  $("offerText").textContent = `${shipErr} You can try again, or send your order without the extra jar.`;
-  offerButtons("Try again", "Send without it");
- }
-}
-function priceOffer(){
- offerStep = "price"; $("offerText").textContent = "Getting the shipping price with the extra jar..."; offerButtons("", "");
- shipErr = ""; askShip();
-}
-$("offerYes").addEventListener("click",()=>{
- if(offerStep==="failed") return priceOffer();
- if(offerStep==="ask"){
-  quoteBefore = quote; setOffered(1); render();
-  if($("how").value===SHIPPED) return priceOffer();
- } else if(offerStep!=="ready") return; // a second tap must not send twice
- closeOffer(); sendOrder();
-});
-$("offerNo").addEventListener("click",()=>{
- if(offerStep!=="ask" && offerStep!=="failed") return;
- if(offerStep==="failed"){ setOffered(0); quote = quoteBefore; }
- closeOffer(); sendOrder();
-});
-// Closed with the Esc key or the phone's back button: nothing was sent, so say so.
-$("offer").addEventListener("cancel",()=>{
- offerStep = ""; const m = `Your order isn't sent yet. Tap ${$("go").textContent} when you're ready.`;
- $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = false;
-});
 
 // ---- thank-you question, one tap, one answer an order
 $("surveyBtns").innerHTML = HEARD.map(h=>`<button type="button">${h}</button>`).join("");
@@ -636,11 +607,11 @@ $("surveyBtns").addEventListener("click",e=>{
 async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(e){b.textContent=t}}
 $("cz").addEventListener("click",e=>copy(ZELLE,e.currentTarget));
 $("ca").addEventListener("click",e=>copy(dueStr,e.currentTarget));
-render();
+render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 25-Dec</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 27-Dec</p>
 <script src="track.js"></script>
 </body>
 </html>

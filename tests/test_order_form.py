@@ -81,10 +81,8 @@ class Form:
         if zelle_name: p.fill("#zn", zelle_name)
         if notes: p.fill("#nt", notes)
 
-    def send(self, offer="#offerNo"):
-        """Taps Send, and answers the offer if it comes up (None leaves it open)."""
+    def send(self):
         self.tap("#go")
-        if offer and self.page.is_visible("#offer"): self.tap(offer)
         self.page.wait_for_timeout(300)
 
     def wa_message(self, i=-1):
@@ -563,7 +561,7 @@ def test_google_gets_no_personal_code(browser):
 
     ctx.route(lambda u: u.startswith("http"), serve)
     page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
-    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go"); page.click("#offerNo")
+    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go")
     page.wait_for_timeout(500)
     layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
     assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
@@ -657,55 +655,63 @@ def test_shipping_date_skips_weekends_and_holidays(browser):
     f.close()
 
 
-def test_offer_comes_before_sending_and_makes_one_order(form):
+def test_extra_jar_is_offered_on_the_page_and_makes_one_order(form):
     p = form.page
-    form.add(SARDI); form.details(name="Asha Rao"); form.send(offer=None)
-    assert form.posts == [] and form.whatsapp == [], "nothing is sent while the offer is open"
-    assert "Hari Mirch 8 oz for $12" in p.inner_text("#offerText"), "it offers something not in the order"
-    form.tap("#offerYes"); p.wait_for_timeout(300)
+    form.add(SARDI); form.details(name="Asha Rao")
+    assert "so you pay once" in p.inner_text("#addBox")
+    form.tap(f'#addons button[data-k="{HARI}"]')
+    form.send()
     d, = form.posts
     assert (d["items"], d["jars"], d["total"], d["due"]) == ("1 x Sardi ka Magic 12 oz; 1 x Hari Mirch 8 oz", 2, 30, "30")
     assert "Total: $30" in form.wa_message() and len(form.whatsapp) == 1
-    assert p.inner_text("#dtot") == "$30" and not p.is_visible("#offer") and form.bar()[0] == "$0"
+    assert p.inner_text("#dtot") == "$30" and form.bar()[0] == "$0"
     form.tap("#paid"); assert "Thank you" in p.inner_text("#paidMsg") and len(form.posts) == 1 and not p.is_visible("#paid")
 
 
-def test_offer_can_be_refused_and_comes_once_an_order(form):
-    form.add(NIMBU); form.details(); form.send()
-    assert len(form.posts) == 1 and form.posts[0]["total"] == 12 and not form.page.is_visible("#offer")
-    form.add(HARI); form.send(offer=None); assert form.page.is_visible("#offer"), "a new order gets its own offer"
+def test_one_tap_on_send_places_the_order(form):
+    form.add(NIMBU); form.details(); form.tap("#go")
+    assert len(form.posts) == 1 and form.posts[0]["total"] == 12 and form.page.locator("dialog").count() == 0
 
 
-def test_no_offer_when_every_jar_is_already_in_the_order(form):
-    form.add(NIMBU); form.add(SARDI); form.add(HARI); form.details(); form.send(offer=None)
-    assert len(form.posts) == 1
+# ---------- less to fill in ----------
+
+@pytest.mark.parametrize("zip_,state", [("10580", "NY"), ("07401", "NJ"), ("90001", "CA"), ("06390", ""), ("20101", "")])
+def test_zip_picks_the_state(ship, zip_, state):
+    p = ship().page
+    p.fill("#sz", zip_)
+    assert p.input_value("#ss") == state, "ZIP areas in two states are left to the customer"
 
 
-def test_offer_closed_with_esc_sends_nothing(form):
+def test_zip_never_changes_the_customers_own_state(ship):
+    p = ship().page
+    p.select_option("#ss", "NY"); p.fill("#sz", "90001")
+    assert p.input_value("#ss") == "NY"
+
+
+def test_returning_customer_only_picks_jars_and_sends(ship):
+    f = ship(); p = f.page
+    assert not p.is_visible("#meNote")
+    f.add(NIMBU); f.ship_to(name="Asha Rao"); f.send()
+    p.reload()
+    assert p.is_visible("#meNote") and p.input_value("#nm") == "Asha Rao" and p.input_value("#ss") == "NY"
+    f.add(SARDI); p.wait_for_timeout(1000); f.send()
+    first, second = f.posts
+    assert second["items"] == "1 x Sardi ka Magic 12 oz" and second["total"] == 28.83
+    assert all(first[k] == second[k] for k in ("name", "phone", "how", "address"))
+
+
+def test_saved_details_can_be_cleared(form):
     p = form.page
-    form.add(NIMBU); form.details(); form.send(offer=None); p.keyboard.press("Escape"); p.wait_for_timeout(200)
-    assert form.posts == [] and "isn't sent yet" in p.inner_text("#err2") and form.bar()[0] == "$12"
-    form.send(offer=None); assert len(form.posts) == 1, "it isn't offered twice"
+    form.add(NIMBU); form.details(name="Asha Rao", how="Local delivery", address="12 Elm St"); form.send()
+    p.reload(); assert p.input_value("#how") == "Local delivery" and p.input_value("#ad") == "12 Elm St"
+    form.tap("#meClear")
+    assert p.input_value("#nm") == p.input_value("#ph") == p.input_value("#ad") == "" and not p.is_visible("#meNote")
+    p.reload(); assert p.input_value("#nm") == "" and not p.is_visible("#meNote")
 
 
-def test_offer_reprices_shipping_before_sending(ship):
-    f = ship(USPS, {"ok": True, "price": 21.66, "service": "USPS Ground Advantage, 2 boxes"}); p = f.page
-    f.add(NIMBU, 3); f.ship_to(); f.send(offer="#offerYes"); p.wait_for_timeout(500)
-    assert f.posts == [] and f.quotes[-1]["items"] == "3 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz"
-    assert "total is now $75.66" in p.inner_text("#offerText")
-    f.tap("#offerYes"); p.wait_for_timeout(300)
-    d, = f.posts
-    assert (d["total"], d["jars"]) == (75.66, 4) and "2 boxes): $21.66" in f.wa_message() and p.inner_text("#dtot") == "$75.66"
-
-
-def test_offer_without_a_new_price_can_go_out_as_it_was(ship):
-    f = ship(USPS, {"ok": False, "error": "We couldn't get a shipping price."}); p = f.page
-    f.add(NIMBU, 2); f.ship_to(); f.send(offer="#offerYes"); p.wait_for_timeout(500)
-    assert f.posts == [] and "couldn't get a shipping price" in p.inner_text("#offerText")
-    f.tap("#offerYes"); p.wait_for_timeout(500); assert f.posts == [], "try again asks for the price again"
-    f.tap("#offerNo"); p.wait_for_timeout(300)
-    d, = f.posts
-    assert (d["items"], d["total"]) == ("2 x Nimbu Mirch 8 oz", 34.83)
+def test_details_are_not_kept_before_an_order_is_sent(form):
+    form.details(name="Asha Rao"); form.page.reload()
+    assert form.page.input_value("#nm") == ""
 
 
 def test_survey_is_one_tap_and_one_answer(form):
@@ -766,6 +772,7 @@ def card_form(ship, reply, state="open"):
         out = reply if d["action"] == "cardOrder" else {"ok": True, "state": f.state}
         r.fulfill(status=200, content_type="application/json", body=json.dumps(out), headers={"Access-Control-Allow-Origin": "*"})
     p.route("**/macros/**", sheet)
+    p.route("https://www.aseesfoodsllc.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<h1>Shopify</h1>"))
     p.goto(URL + "?cardtest=1")
     f.add(HARI, 2)
     f.add(SARDI)
@@ -776,6 +783,17 @@ def card_form(ship, reply, state="open"):
 
 
 PAY_PAGE = {"ok": True, "url": "https://www.aseesfoodsllc.com/1/invoices/x"}
+
+
+def pay_page(f):
+    """One tap on the button, and the customer is on the payment page."""
+    f.tap("#go")
+    f.page.wait_for_url(PAY_PAGE["url"])
+
+
+def come_back(f):
+    f.page.go_back()
+    f.page.wait_for_selector("#done", state="visible")
 
 
 def orders(f):
@@ -794,8 +812,7 @@ def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship)
     assert "54.94" in f.page.inner_text("#tot") and "52.83" in f.page.inner_text("#other")
     assert "$2.11 more than Zelle" in f.page.inner_text("#other") and "$2.11 more than paying by Zelle" in f.page.inner_text("#sum")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
-    f.send()
-    f.page.wait_for_selector("#clink", state="visible")
+    pay_page(f); come_back(f)
     assert f.page.inner_text("#clink") == "Pay $54.94 by card"
     assert "4% higher than Zelle prices" in f.page.inner_text("#cardNote")
 
@@ -805,9 +822,9 @@ def test_card_order_is_placed_only_after_it_is_paid(ship):
     p = f.page
     p.check("#ways input[value^=Credit]")
     assert p.inner_text("#go") == "Continue to card payment"
-    f.send()
-    p.wait_for_selector("#clink", state="visible")
-    p.wait_for_timeout(6500)
+    pay_page(f)
+    assert not orders(f) and not f.whatsapp
+    come_back(f); p.wait_for_timeout(500)
     assert f.card[0]["action"] == "cardOrder" and f.card[0]["total"] == 54.94 and len(f.card[0]["key"]) == 24
     assert any(d["action"] == "cardStatus" for d in f.card)
     # not paid: no order, no WhatsApp message, and the jars are still in the cart
@@ -827,8 +844,7 @@ def test_card_customer_can_go_back_and_pay_by_zelle(ship):
     f = card_form(ship, PAY_PAGE)
     p = f.page
     p.check("#ways input[value^=Credit]")
-    f.send()
-    p.wait_for_selector("#clink", state="visible")
+    pay_page(f); come_back(f)
     f.tap("#cardBack")
     p.wait_for_timeout(300)
     assert f.card[-1]["action"] == "cardCancel" and f.card[-1]["key"] == f.card[0]["key"] and not p.is_visible("#done")
@@ -841,13 +857,20 @@ def test_card_customer_can_go_back_and_pay_by_zelle(ship):
 def test_changed_card_order_keeps_its_number(ship):
     f = card_form(ship, PAY_PAGE)
     f.page.check("#ways input[value^=Credit]")
-    f.send()
-    f.page.wait_for_selector("#clink", state="visible")
-    f.page.fill("#nt", "Ring the bell")
-    f.send()
-    f.page.wait_for_selector("#clink", state="visible")
+    pay_page(f); come_back(f)
+    f.page.fill("#nt", "Ring the bell"); f.page.wait_for_timeout(1000)
+    pay_page(f)
     a, b = [d for d in f.card if d["action"] == "cardOrder"]
     assert a["oid"] == b["oid"] and a["key"] == b["key"] and b["notes"] == "Ring the bell"
+
+
+def test_paid_card_order_is_confirmed_on_return(ship):
+    f = card_form(ship, PAY_PAGE); p = f.page
+    p.check("#ways input[value^=Credit]")
+    pay_page(f); f.state = "paid"; come_back(f)
+    p.wait_for_selector("#cardOk", state="visible")
+    assert "$54.94" in p.inner_text("#cardOk") and p.inner_text("#tot") == "$0" and not orders(f)
+    p.reload(); assert not p.is_visible("#done"), "a finished order doesn't come back"
 
 
 @pytest.mark.parametrize("reply", [{"ok": False}, {"ok": True, "url": "https://aseesfoodsllc.com.evil.test/x"}])
