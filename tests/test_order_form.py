@@ -77,7 +77,7 @@ class Form:
         p = self.page
         p.fill("#nm", name); p.fill("#ph", phone); p.select_option("#how", how)
         if address: p.fill("#ad", address); p.fill("#dz", zip_)
-        p.select_option("#pay", pay)
+        p.check(f'input[name="way"][value="{pay}"]')
         if zelle_name: p.fill("#zn", zelle_name)
         if notes: p.fill("#nt", notes)
 
@@ -113,15 +113,15 @@ def test_page_loads_with_menu_prices_images(form):
     p = form.page
     assert p.locator(".item").count() == 4
     txt = p.inner_text("#menu")
-    for want in ("Nimbu Mirch", "8 oz · $12", "Sardi ka Magic", "12 oz · $18", "Hari Mirch",
-                 "OG Masala", "6 oz (set of 2) · $18", "12 oz · $16"):
+    for want in ("Nimbu Mirch", "8 oz · $12 Zelle · $12.48 card", "Sardi ka Magic", "12 oz · $18 Zelle · $18.72 card", "Hari Mirch",
+                 "OG Masala", "6 oz (set of 2) · $18 Zelle · $18.72 card", "12 oz · $16 Zelle · $16.64 card"):
         assert want in txt
     assert "10 oz" not in txt and "6 oz · " not in txt, "6 oz is sold only as a set of two"
     p.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')")
     p.wait_for_timeout(800)
     broken = p.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src)")
     assert broken == []
-    assert p.locator("#pay option").all_inner_texts() == ["Zelle"] and "venmo" not in p.content().lower()
+    assert p.locator("#pay option").all_text_contents() == ["Zelle", "Credit or debit card"] and "venmo" not in p.content().lower()
     # The Zelle QR shows before Send
     assert p.locator("#pay").input_value() == "Zelle"
     assert p.locator("#zPre").is_visible() and p.locator("#zPre img").is_visible()
@@ -749,12 +749,16 @@ def test_keyboard_stays_on_the_add_ons(browser):
     f.close()
 
 
-# ---- card payments, off for customers until CARD_ON is true
+# ---- card payments, on for customers since Dec 27, 2026
 
-def test_card_is_hidden_from_customers(form):
-    assert "card" not in form.page.inner_text("#pay").lower()
-    assert not form.page.is_visible("#ways") and not form.page.is_visible("#cardWhy")
-    assert "card" not in form.page.inner_text("#menu").lower()
+def test_customers_can_choose_card_and_zelle_is_first(form):
+    p = form.page
+    assert p.is_visible("#ways") and p.is_visible("#cardWhy")
+    assert p.is_checked('input[name="way"][value="Zelle"]')
+    assert p.inner_text("#band") == "Pick your jars, then pay by Zelle or card."
+    form.add(HARI)
+    p.check('input[name="way"][value="Credit or debit card"]')
+    assert form.bar()[0] == "$12.48" and p.inner_text("#go") == "Continue to card payment"
 
 
 def card_form(ship, reply, state="open"):
@@ -773,7 +777,7 @@ def card_form(ship, reply, state="open"):
         r.fulfill(status=200, content_type="application/json", body=json.dumps(out), headers={"Access-Control-Allow-Origin": "*"})
     p.route("**/macros/**", sheet)
     p.route("https://www.aseesfoodsllc.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<h1>Shopify</h1>"))
-    p.goto(URL + "?cardtest=1")
+    p.goto(URL)
     f.add(HARI, 2)
     f.add(SARDI)
     p.fill("#nm", "Test Customer"); p.fill("#ph", "(914) 555-0100")
@@ -829,7 +833,8 @@ def test_card_order_is_placed_only_after_it_is_paid(ship):
     assert any(d["action"] == "cardStatus" for d in f.card)
     # not paid: no order, no WhatsApp message, and the jars are still in the cart
     assert not f.whatsapp and not orders(f) and not p.is_visible("#walink") and not p.is_visible("#survey")
-    assert "only once your card payment goes through" in p.inner_text("#done") and p.inner_text("#tot") == "$54.94"
+    assert "only once your card payment goes through" in p.inner_text("#done")
+    p.wait_for_function("document.querySelector('#tot').textContent === '$54.94'")  # the shipping price is asked again
     f.state = "paid"
     p.wait_for_selector("#walink", state="visible", timeout=9000)
     assert "Paid" in p.inner_text("#dhead") and "confirmed" in p.inner_text("#cardOk")
