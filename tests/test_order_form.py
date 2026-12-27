@@ -75,8 +75,8 @@ class Form:
 
     def details(self, name="Test Customer", phone="(914) 555-0100", how="Pickup", address="", zip_="07401", pay="Zelle", zelle_name="", notes=""):
         p = self.page
-        p.fill("#nm", name); p.fill("#ph", phone); p.select_option("#how", how)
-        if address: p.fill("#ad", address); p.fill("#dz", zip_)
+        p.fill("#nm", name); p.fill("#ph", phone); p.select_option("#how", how); p.fill("#sz", zip_)
+        if address: p.fill("#ad", address)
         p.check(f'input[name="way"][value="{pay}"]')
         if zelle_name: p.fill("#zn", zelle_name)
         if notes: p.fill("#nt", notes)
@@ -155,6 +155,7 @@ def test_each_plus_button_adds_its_own_product(form, key, label, price):
     ("no_name", "Enter your name.", "nm"),
     ("short_phone", "Enter your WhatsApp number with area code.", "ph"),
     ("no_address", "Enter your delivery address.", "ad"),
+    ("no_zip", "Enter a 5-digit ZIP code.", "sz"),
 ])
 def test_missing_info_is_shown_in_the_bar_and_nothing_is_sent(form, case, expect_err, field):
     if case != "no_jars":
@@ -165,6 +166,8 @@ def test_missing_info_is_shown_in_the_bar_and_nothing_is_sent(form, case, expect
         form.details(phone="201555")
     elif case == "no_address":
         form.details(how="Local delivery")
+    elif case == "no_zip":
+        form.details(zip_="")
     form.send()
     assert form.page.inner_text("#err2") == expect_err
     assert form.in_view("#err2"), "error must be visible next to the Send button"
@@ -344,7 +347,7 @@ def test_ways_to_get_the_jars(form):
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
     p.select_option("#how", "Local delivery")
     assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz")
-    assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#dz")
+    assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#sz")
     p.select_option("#how", "Drop-off (NY and CT)")
     assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
     assert "Free drop-off for customers in New York and Connecticut" in p.inner_text("#howMsg")
@@ -353,8 +356,8 @@ def test_ways_to_get_the_jars(form):
 def test_drop_off_order(form):
     form.add(SARDI); form.details(how="Drop-off (NY and CT)"); form.send()
     d = form.posts[0]
-    assert (d["how"], d["address"], d["total"]) == ("Drop-off (NY and CT)", "", 18)
-    assert "Drop-off (NY and CT)" in form.wa_message()
+    assert (d["how"], d["address"], d["total"]) == ("Drop-off (NY and CT)", "07401", 18)
+    assert "Drop-off (NY and CT), ZIP 07401" in form.wa_message()
 
 
 @pytest.mark.parametrize("zip_,ok", [("07458", True), ("07446-1234", True), ("10580", False), ("0740", False)])
@@ -422,7 +425,7 @@ def test_shipped_order_adds_the_live_price(ship):
     f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao")
     assert f.bar() == ("$52.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
     assert f.quotes == [{"action": "shipQuote", "items": "2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz",
-                         "city": "Rye", "state": "NY", "zip": "10580"}], "one request, with no name, phone or street"
+                         "state": "NY", "zip": "10580"}], "one request, with no name, phone, street or city"
     f.send()
     d = f.posts[0]
     assert (d["total"], d["due"], d["how"], d["address"]) == (52.83, "52.83", "Ship to me", "1 Main St, Rye, NY 10580")
@@ -561,7 +564,7 @@ def test_google_gets_no_personal_code(browser):
 
     ctx.route(lambda u: u.startswith("http"), serve)
     page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
-    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.click("#go")
+    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.fill("#sz", "07401"); page.click("#go")
     page.wait_for_timeout(500)
     layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
     assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
@@ -651,7 +654,7 @@ def test_shipping_date_skips_weekends_and_holidays(browser):
     f.add(NIMBU); f.ship_to()
     # Working days from Wed Dec 30: Dec 31, Jan 4, 5 (packed), 6, 7 (first), 8, 11, 12 (last)
     msg = f.page.inner_text("#howMsg")
-    assert msg == "Shipping: $10.83 by USPS Ground Advantage. Estimated arrival: Thu, Jan 7 to Tue, Jan 12."
+    assert msg == "Shipping: $10.83 (card $11.26) by USPS Ground Advantage. Estimated arrival: Thu, Jan 7 to Tue, Jan 12."
     f.close()
 
 
@@ -761,7 +764,7 @@ def test_customers_can_choose_card_and_zelle_is_first(form):
     assert form.bar()[0] == "$12.48" and p.inner_text("#go") == "Continue to card payment"
 
 
-def card_form(ship, reply, state="open"):
+def card_form(ship, reply, state="open", filled=True):
     """A filled-in form with the card choice showing. f.card is what the order sheet was asked; f.state is what it says."""
     f = ship(USPS)
     p = f.page
@@ -780,6 +783,8 @@ def card_form(ship, reply, state="open"):
     p.goto(URL)
     f.add(HARI, 2)
     f.add(SARDI)
+    if not filled:
+        return f
     p.fill("#nm", "Test Customer"); p.fill("#ph", "(914) 555-0100")
     p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580")
     p.wait_for_function("document.querySelector('#other').textContent.includes('54.94')")
@@ -894,3 +899,70 @@ def test_zelle_customer_is_told_payment_confirms_the_order(form):
     form.send()
     assert "confirmed once we receive your Zelle payment" in form.page.inner_text("#zelleBox")
     assert "PAYMENT PENDING" in form.wa_message() and len(form.posts) == 1
+
+
+# ---------- card customers give only a ZIP here, and the rest on Shopify's page (Amit, Dec 27, 2026) ----------
+
+def card_only(ship, how, zip_):
+    """A new customer who picks card first. They see no name, phone, street or city."""
+    f = card_form(ship, PAY_PAGE, filled=False); p = f.page
+    p.check("#ways input[value^=Credit]")
+    p.select_option("#how", how)
+    for hidden in ("#nm", "#ph", "#ad", "#sa", "#sc", "#ss", "#zn"):
+        assert not p.is_visible(hidden), hidden
+    p.fill("#sz", zip_); p.wait_for_timeout(1000)
+    return f
+
+
+@pytest.mark.parametrize("how,zip_,address,total", [("Ship to me", "10580", "NY 10580", 54.94), ("Local delivery", "07450", "07450", 50.96),
+                                                    ("Pickup", "07401", "07401", 43.68), ("Drop-off (NY and CT)", "10001", "10001", 43.68)])
+def test_card_customer_types_only_a_zip(ship, how, zip_, address, total):
+    f = card_only(ship, how, zip_)
+    pay_page(f)
+    d = f.card[0]
+    assert (d["name"], d["phone"], d["address"], d["how"], d["total"]) == ("", "", address, how, total)
+    f.state = "paid"; come_back(f); f.page.wait_for_selector("#walink", state="visible")
+    f.tap("#walink"); f.page.wait_for_timeout(300)
+    assert "Name:" not in f.wa_message() and "WhatsApp:" not in f.wa_message() and zip_ in f.wa_message()
+
+
+@pytest.mark.parametrize("how", ["Ship to me", "Local delivery", "Pickup", "Drop-off (NY and CT)"])
+def test_card_order_needs_a_zip(ship, how):
+    f = card_only(ship, how, ""); f.send()
+    assert f.page.inner_text("#err2") == "Enter a 5-digit ZIP code." and not f.card
+
+
+@pytest.mark.parametrize("how,zip_,msg", [("Ship to me", "99501", "We don't ship to that ZIP code yet."), ("Local delivery", "10580", "more than 5 miles")])
+def test_card_order_outside_the_area_is_stopped(ship, how, zip_, msg):
+    f = card_only(ship, how, zip_); f.send()
+    assert msg in f.page.inner_text("#err2") and not f.card
+
+
+def test_card_customer_picks_a_state_only_when_the_zip_crosses_a_state_line(ship):
+    f = card_only(ship, "Ship to me", "05501"); p = f.page
+    assert p.is_visible("#ss"); f.send()
+    assert p.inner_text("#err2") == "Choose your state." and not f.card
+    p.select_option("#ss", "MA"); p.wait_for_timeout(1000); pay_page(f)
+    assert f.card[0]["address"] == "MA 05501"
+
+
+def test_saved_details_are_never_sent_with_a_card_order(ship):
+    f = card_form(ship, PAY_PAGE); p = f.page
+    p.check("#ways input[value^=Credit]"); pay_page(f)
+    sent = json.dumps(f.card[0])
+    assert not any(x in sent for x in ("Test Customer", "555-0100", "1 Main St", "Rye"))
+
+
+def test_going_back_to_zelle_keeps_what_was_typed(ship):
+    f = card_form(ship, PAY_PAGE); p = f.page
+    p.check("#ways input[value^=Credit]"); assert not p.is_visible("#nm")
+    p.check("#ways input[value=Zelle]")
+    assert p.is_visible("#nm") and p.input_value("#nm") == "Test Customer" and p.input_value("#sa") == "1 Main St"
+    f.send()
+    assert f.posts[-1]["address"] == "1 Main St, Rye, NY 10580" and len(f.quotes) == 1, "the shipping price is not asked again"
+
+
+def test_zip_saved_by_the_older_form_is_kept(form):
+    p = form.page
+    p.evaluate("""localStorage.setItem("asees_me", JSON.stringify({nm:"Asha Rao",ph:"9145550100",how:"Local delivery",ad:"12 Elm St",dz:"07450",sa:"",sc:"",ss:"",sz:"",zn:""}))""")
+    p.reload(); assert p.input_value("#sz") == "07450"

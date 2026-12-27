@@ -108,36 +108,33 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <h2>Your details</h2>
 <form id="f" novalidate>
 <p class="note" id="meNote" hidden>Filled in from your last order on this device. <button type="button" id="meClear">Clear my details</button></p>
-<div class="row">
-<div><label for="nm">Name</label><input id="nm" autocomplete="name" required></div>
-<div><label for="ph">WhatsApp number</label><input id="ph" type="tel" autocomplete="tel" required></div>
-</div>
+<label for="pay" id="payLabel">Pay with</label>
+<select id="pay"></select>
+<fieldset id="ways" hidden><legend>Pay with</legend></fieldset>
+<p id="cardWhy" role="status" hidden></p>
 <div class="row">
 <div><label for="how">Pickup or delivery</label>
 <select id="how"></select></div>
 </div>
 <p class="note" id="howMsg" role="status" style="margin:8px 0 0"></p>
-<div id="addrBox" hidden>
+<div id="meBox">
 <div class="row">
-<div><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
-<div><label for="dz">ZIP code</label><input id="dz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
+<div><label for="nm">Name</label><input id="nm" autocomplete="name" required></div>
+<div><label for="ph">WhatsApp number</label><input id="ph" type="tel" autocomplete="tel" required></div>
 </div>
-</div>
+<div id="addrBox" hidden><label for="ad">Delivery address</label><input id="ad" autocomplete="street-address"></div>
 <div id="shipBox" hidden>
 <label for="sa">Street address</label><input id="sa" autocomplete="address-line1">
+<label for="sc">City</label><input id="sc" autocomplete="address-level2">
+</div>
+</div>
 <div class="row">
-<div><label for="sc">City</label><input id="sc" autocomplete="address-level2"></div>
 <div><label for="sz">ZIP code</label><input id="sz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
-<div><label for="ss">State</label><select id="ss" autocomplete="address-level1"><option value="">Choose</option></select></div>
+<div id="stBox"><label for="ss">State</label><select id="ss" autocomplete="address-level1"><option value="">Choose</option></select></div>
 </div>
-</div>
-<label for="pay" id="payLabel">Pay with</label>
-<select id="pay"></select>
-<fieldset id="ways" hidden><legend>Pay with</legend></fieldset>
-<p id="cardWhy" role="status" hidden></p>
 <p id="zelleWhy" class="confirm">Your order is confirmed once we receive your Zelle payment.</p>
 <div id="cardBox" hidden>
-<p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>You enter your card on Shopify's checkout page. We never see your card number.</span></p>
+<p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>Next, Shopify asks for your name, phone, email, address and card. Please add your phone number so we can reach you about your order. We never see your card number.</span></p>
 </div>
 <div id="zPre" hidden style="margin:10px 0;padding:12px;border:2px solid var(--tur);border-radius:12px">
 <p style="margin:0 0 8px"><b>Zelle to ASEES FOODS LLC</b>, Zelle tag <b>aseesfoods</b>. Scan in your bank's app:</p>
@@ -279,19 +276,22 @@ function lines(card = byCard()){
 }
 const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
 const jarCount = () => lines().reduce((a,b)=>a+b.c,0);
-// The live quote from Shopify. It only counts for the exact jars, city, state and ZIP it was made for.
+// The live quote from Shopify. It only counts for the exact jars, state and ZIP it was made for.
 let quote = null, asking = "", shipErr = "", shipTimer = 0;
+const zipStates = () => zip5("sz") ? SHIP_STATES.filter(s=>zipFits(s, zip5("sz"))) : [];
+// Card customers don't pick a state unless their ZIP area crosses a state line.
+const stateNow = () => { const fit = zipStates(); return byCard() && fit.length<2 ? fit[0]||"" : $("ss").value; };
 const QUOTE_LIFE = 10*60*1000;
-const shipKey = () => JSON.stringify([lines().map(l=>l.t), $("sc").value.trim().toLowerCase(), $("ss").value, zip5("sz")]);
-const shipReady = () => jarCount()>0 && !!$("sc").value.trim() && !!$("ss").value && !!zip5("sz");
+const shipKey = () => JSON.stringify([lines().map(l=>l.t), stateNow(), zip5("sz")]);
+const shipReady = () => jarCount()>0 && !!stateNow() && !!zip5("sz");
 const validQuote = () => quote && quote.key===shipKey() && Date.now()-quote.at<QUOTE_LIFE ? quote : null;
 function askShip(){
  clearTimeout(shipTimer);
  if($("how").value!==SHIPPED || !shipReady() || validQuote() || asking===shipKey()) return;
  const key = asking = shipKey(); shipErr = ""; render();
  const stop = new AbortController(), t = setTimeout(()=>stop.abort(), 25000);
- // Only the jars, city, state and ZIP are sent for a price, never the name, phone or street.
- fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify({action:"shipQuote", items:lines().map(l=>l.t).join("; "), city:$("sc").value.trim(), state:$("ss").value, zip:zip5("sz")})})
+ // Only the jars, state and ZIP are sent for a price, never the name, phone or street.
+ fetch(LOG, {method:"POST", signal:stop.signal, body:JSON.stringify({action:"shipQuote", items:lines().map(l=>l.t).join("; "), state:stateNow(), zip:zip5("sz")})})
   .then(r=>r.json())
   .then(d=>{ if(asking!==key) return;
    if(d && d.ok && Number(d.price)>0) quote = {key, at:Date.now(), price:Math.round(Number(d.price)*100)/100, service:String(d.service||"")};
@@ -333,7 +333,7 @@ function workday(n){
  return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
 }
 const whenText = how => how===SHIPPED ? `Estimated arrival: ${workday(PACK_DAYS+ROAD_DAYS[0])} to ${workday(PACK_DAYS+ROAD_DAYS[1])}.`
- : `Estimated ready by ${workday(PACK_DAYS)}. We'll confirm the day on WhatsApp.`;
+ : `Estimated ready by ${workday(PACK_DAYS)}. We'll ${byCard() ? "message you to confirm the day" : "confirm the day on WhatsApp"}.`;
 const howMessage = () => `${howCost()} ${whenText($("how").value)}`.trim();
 function howCost(){
  const how = $("how").value, s = validQuote();
@@ -341,7 +341,7 @@ function howCost(){
  if(how===DROP) return "Free drop-off for customers in New York and Connecticut.";
  if(how!==SHIPPED) return "Pickup is free.";
  if(jarCount() && s) return `Shipping: ${bothPrices(s.price)} by ${s.service}.`;
- return asking ? "Getting the shipping price..." : shipErr || "Add your jars, city, state and ZIP code to see the shipping price.";
+ return asking ? "Getting the shipping price..." : shipErr || "Add your jars and ZIP code to see the shipping price.";
 }
 // The order's total for one way of paying.
 function totalFor(card){
@@ -385,32 +385,40 @@ function render(){
 // The first one is the starting choice: shipping, whenever it is on.
 [...(SHIP?[SHIPPED]:[]), PICKUP, LOCAL, DROP].forEach(h=>$("how").add(new Option(h)));
 SHIP_STATES.forEach(s=>$("ss").add(new Option(s)));
-function howChanged(){ $("addrBox").hidden = $("how").value!==LOCAL; $("shipBox").hidden = $("how").value!==SHIPPED; shipSoon(); }
+// Card customers give their name, phone and address on Shopify's page. Here they only give the ZIP.
+function showBoxes(){
+ const how = $("how").value;
+ $("meBox").hidden = byCard(); $("addrBox").hidden = how!==LOCAL; $("shipBox").hidden = how!==SHIPPED;
+ $("stBox").hidden = how!==SHIPPED || (byCard() && zipStates().length<2);
+}
+function howChanged(){ showBoxes(); shipSoon(); }
 $("how").addEventListener("change",howChanged);
 // The ZIP code picks the state, unless the customer already picked one. Some ZIP areas cross a state line: no guess there.
 let ownState = false;
 $("ss").addEventListener("change",()=>{ ownState = true; });
 $("sz").addEventListener("input",()=>{
  if(ownState || !zip5("sz")) return;
- const fit = SHIP_STATES.filter(s=>zipFits(s, zip5("sz"))); $("ss").value = fit.length===1 ? fit[0] : "";
+ const fit = zipStates(); $("ss").value = fit.length===1 ? fit[0] : "";
 });
-["sc","ss","sz"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev, shipSoon)));
+$("sz").addEventListener("input",showBoxes);
+["ss","sz"].forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev, shipSoon)));
 // A returning customer's details, from the last order placed on this device. They stay on the device.
-const ME = ["nm","ph","how","ad","dz","sa","sc","ss","sz","zn"];
+const ME = ["nm","ph","how","ad","sa","sc","ss","sz","zn"];
 const device = () => localStorage, visit = () => sessionStorage; // read late: some browsers refuse them
 const saved = (store,k) => { try { return JSON.parse(store().getItem(k)); } catch(e){ return null; } };
 const save = (store,k,v) => { try { v ? store().setItem(k, JSON.stringify(v)) : store().removeItem(k); } catch(e){} };
 const readMe = () => Object.fromEntries(ME.map(id=>[id,$(id).value]));
-function fillMe(me){ ME.forEach(id=>{ const v = me[id]; if(typeof v==="string" && (id!=="how" || [...$("how").options].some(o=>o.value===v))) $(id).value = v; }); }
+function fillMe(me){ if(me.dz && (me.how===LOCAL || !me.sz)) me = {...me, sz:me.dz}; // saved before there was one ZIP field
+ ME.forEach(id=>{ const v = me[id]; if(typeof v==="string" && (id!=="how" || [...$("how").options].some(o=>o.value===v))) $(id).value = v; }); }
 const me = saved(device,"asees_me");
 if(me){ fillMe(me); $("meNote").hidden = false; }
 $("meClear").addEventListener("click",()=>{
  save(device,"asees_me",null); ME.forEach(id=>{ if(id!=="how") $(id).value = ""; });
- ownState = false; $("meNote").hidden = true; clearErr(); shipSoon(); $("nm").focus();
+ ownState = false; $("meNote").hidden = true; clearErr(); howChanged(); $(byCard() ? "sz" : "nm").focus();
 });
 howChanged(); // show the boxes that go with the starting choice
 let oid = "", dueStr = "", lastWa = "", sent = false;
-const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
+const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); howChanged(); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
 
 if(TAKES_CARD){
  $("band").textContent = "Pick your jars, then pay by Zelle or card.";
@@ -434,25 +442,29 @@ function sendOrder(){
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
  if(sent && lastWa){ const r=document.createElement("a"); r.href=lastWa; r.target="_blank"; r.rel="noopener"; document.body.appendChild(r); r.click(); r.remove(); $("done").scrollIntoView({behavior:"smooth"}); return; }
  const {L,tot,fee,jars} = render();
- const nm=$("nm").value.trim(), ph=$("ph").value.trim(), how=$("how").value, nt=$("nt").value.trim();
- const ad = how===LOCAL ? `${$("ad").value.trim()}, ${$("dz").value.trim()}`
-  : how===SHIPPED ? `${$("sa").value.trim()}, ${$("sc").value.trim()}, ${$("ss").value} ${$("sz").value.trim()}` : "";
+ const card = byCard(), zip = zip5("sz"), st = stateNow();
+ // What a returning customer has saved here is never sent with a card order.
+ const nm = card ? "" : $("nm").value.trim(), ph = card ? "" : $("ph").value.trim(), how=$("how").value, nt=$("nt").value.trim();
+ const typed = how===LOCAL ? [$("ad").value.trim()] : how===SHIPPED ? [$("sa").value.trim(), $("sc").value.trim()] : [];
+ const ad = [...(card ? [] : typed), how===SHIPPED ? `${st} ${zip}` : zip].join(", ");
  // [message, where to jump] for the first thing that is missing
  const problem = () => {
   if(!L.length) return ["Add at least one jar.", "menu"];
-  if(!nm) return ["Enter your name.", "nm"];
-  if(ph.replace(/\D/g,"").length<10) return ["Enter your WhatsApp number with area code.", "ph"];
+  if(!card && !nm) return ["Enter your name.", "nm"];
+  if(!card && ph.replace(/\D/g,"").length<10) return ["Enter your WhatsApp number with area code.", "ph"];
   if(how===LOCAL){
-   if(!$("ad").value.trim()) return ["Enter your delivery address.", "ad"];
-   if(!zip5("dz")) return ["Enter a 5-digit ZIP code.", "dz"];
-   if(!LOCAL_ZIPS.includes(zip5("dz"))) return ["That ZIP code is more than 5 miles from Allendale. Choose shipping, pickup or the NY and CT drop-off.", "how"];
+   if(!card && !$("ad").value.trim()) return ["Enter your delivery address.", "ad"];
+   if(zip && !LOCAL_ZIPS.includes(zip)) return ["That ZIP code is more than 5 miles from Allendale. Choose shipping, pickup or the NY and CT drop-off.", "how"];
   }
-  if(how===SHIPPED){
+  if(!card && how===SHIPPED){
    if(!$("sa").value.trim()) return ["Enter your street address.", "sa"];
    if(!$("sc").value.trim()) return ["Enter your city.", "sc"];
-   if(!$("ss").value) return ["Choose your state.", "ss"];
-   if(!zip5("sz")) return ["Enter a 5-digit ZIP code.", "sz"];
-   if(!zipFits($("ss").value, zip5("sz"))) return ["That ZIP code doesn't match the state.", "sz"];
+  }
+  if(!zip) return ["Enter a 5-digit ZIP code.", "sz"];
+  if(how===SHIPPED){
+   if(!zipStates().length) return ["We don't ship to that ZIP code yet.", "sz"];
+   if(!st) return ["Choose your state.", "ss"];
+   if(!zipFits(st, zip)) return ["That ZIP code doesn't match the state.", "sz"];
    if(!fee){ const e = shipErr; askShip(); return [e ? `${e} Tap ${goWord()} to try again, or choose another option.` : `Getting the shipping price. Tap ${goWord()} again in a moment.`, "how"]; }
   }
   return null;
@@ -462,7 +474,7 @@ function sendOrder(){
  if(bad){ const f = $(bad[1]); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
  // Same customer, same jars, already sent from this phone in the last 24 hours (e.g. after a page reload):
  // ask once before logging a second order. A second tap on Send places it as a new order.
- const dupKey = ph.replace(/\D/g,"").slice(-10)+"|"+L.map(l=>l.t).sort().join(";");
+ const dupKey = (card ? "card "+zip : ph.replace(/\D/g,"").slice(-10))+"|"+L.map(l=>l.t).sort().join(";");
  const prev = recent().find(o=>o.k===dupKey);
  if(prev && dupOk!==dupKey){
   dupOk = dupKey;
@@ -504,7 +516,7 @@ const logOrder = o => post(orderBody(o)).catch(()=>{});
 // Fills the pay box and the WhatsApp message for one order.
 function showPay(o, table){
  const fee = o.fee;
- const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, `Name: ${o.name}`, `WhatsApp: ${o.phone}`, o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:o.how, o.pay===CARD ? "PAID by card" : `Paying by: ${o.pay}`, o.pay===CARD ? "" : "PAYMENT PENDING: this order is confirmed once the Zelle payment is received.", o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
+ const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, o.name?`Name: ${o.name}`:"", o.phone?`WhatsApp: ${o.phone}`:"", o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:`${o.how}, ZIP ${o.address}`, o.pay===CARD ? "PAID by card" : `Paying by: ${o.pay}`, o.pay===CARD ? "" : "PAYMENT PENDING: this order is confirmed once the Zelle payment is received.", o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
  dueStr = money(o.tot);
  $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
  $("ca").textContent = "Copy amount";
@@ -612,7 +624,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 27-Dec</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 27-Dec-2</p>
 <script src="track.js"></script>
 </body>
 </html>
