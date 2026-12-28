@@ -74,6 +74,7 @@ h2{font-size:26px;margin-bottom:12px}
 .sz span{min-width:78px}
 .qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .qty button{width:44px;border:0;background:transparent;color:var(--ink);font-size:20px}
+.sold{color:var(--chi);font-weight:600}
 .qty output{width:30px;text-align:center;font-weight:600}
 label{display:block;font-weight:600;margin:12px 0 4px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -235,11 +236,22 @@ const ITEMS = [
  {n:"OG Masala",d:"Mild masala sauce",i:"masala.jpg",b:["Mild tomato and onion base, ready to cook with","Extra virgin olive oil, no preservatives","Freezes for up to 90 days"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}},
  {n:"Butter Tomato",d:"Tomato and butter sauce",i:"butter.jpg",b:["Tomato, ginger and garlic with organic butter","Extra virgin olive oil, a little cane sugar","Contains milk"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}}
 ];
+// Jars that are sold out: still shown, but nobody can add them. Take a name out of this list when it is back in stock.
+const SOLD_OUT = ["Nimbu Mirch","Sardi ka Magic"];
+const soldOut = i => SOLD_OUT.includes(ITEMS[i].n);
 // A size sold as "(set of 2)" is one line and one price, but two jars. Keep names, prices and sets in step with SHOPIFY_ITEMS in ShopifySync.gs.
 const jarsIn = s => Number((s.match(/set of (\d+)/)||[0,1])[1]);
 // Local delivery: flat fee, ZIP codes whose centre is within 5 miles (straight line) of Allendale, NJ 07401.
 const LOCAL_FEE = 7;
-const LOCAL_ZIPS = ["07401","07417","07423","07430","07432","07446","07450","07451","07452","07458","07463","07481","07656","07676","07677"];
+const LOCAL_TOWNS = {"07401":"Allendale","07417":"Franklin Lakes","07423":"Ho-Ho-Kus","07430":"Mahwah","07432":"Midland Park","07446":"Ramsey","07450":"Ridgewood","07451":"Ridgewood","07452":"Glen Rock","07458":"Saddle River","07463":"Waldwick","07481":"Wyckoff","07656":"Park Ridge","07676":"Township of Washington","07677":"Woodcliff Lake"};
+const LOCAL_ZIPS = Object.keys(LOCAL_TOWNS);
+// "Street, Town, NJ 07450". Shopify drops an address that has no town and state, so they are filled in from the ZIP code,
+// whether or not the customer typed them too.
+function localAddress(typed, zip){
+ const town = LOCAL_TOWNS[zip], cut = typed.replace(/[\s,]+\d{5}(-\d{4})?$/,"").replace(/[\s,]+(NJ|N\.J\.|New Jersey)$/i,"").split(",").map(x=>x.trim()).filter(Boolean);
+ if(cut.length>1 && town && cut[cut.length-1].toLowerCase()===town.toLowerCase()) cut.pop();
+ return `${cut.join(", ")}, ${town ? town+", " : ""}NJ ${zip}`;
+}
 // Shipping at Shopify's live price, and the starting choice. false = customers don't see it. While it is off,
 // opening the page with ?shiptest=1 shows it for testing.
 const SHIP_ON = true;
@@ -272,7 +284,7 @@ const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
 const packName = (s,n) => `${n} ${jarsIn(s)>1 ? "set" : "jar"}${n>1 ? "s" : ""}`;
 
 $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}?v=${LABELS}" alt="${it.n} label" width="800" height="400" loading="lazy"><b>${it.n}</b><small>${it.d}</small><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul><div class="sizes">${
- Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · ${TAKES_CARD ? `<b class="two">$${money(it.p[s])}</b> Zelle · <b class="two">$${money(cardPrice(it.p[s]))}</b> card` : `$${money(it.p[s])}`}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack" role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${money(times(it.p[s],n))}</b>${TAKES_CARD ? `<b>card $${money(times(cardPrice(it.p[s]),n))}</b>` : ""}</button>`).join("")}</div></div>`).join("")
+ Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · ${TAKES_CARD ? `<b class="two">$${money(it.p[s])}</b> Zelle · <b class="two">$${money(cardPrice(it.p[s]))}</b> card` : `$${money(it.p[s])}`}</span>${soldOut(i) ? `<b class="sold">Sold out for now</b>` : ""}<div class="qty"${soldOut(i) ? " hidden" : ""}><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack"${soldOut(i) ? " hidden" : ""} role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${money(times(it.p[s],n))}</b>${TAKES_CARD ? `<b>card $${money(times(cardPrice(it.p[s]),n))}</b>` : ""}</button>`).join("")}</div></div>`).join("")
 }</div></div>`).join("");
 
 $("pay").innerHTML = ["Zelle", ...(TAKES_CARD?[CARD]:[])].map(p=>`<option>${p}</option>`).join("");
@@ -373,7 +385,7 @@ function render(){
  $("sumBox").hidden = !L.length; $("sum").innerHTML = L.length ? summary(L,jars,fee,tot) : "";
  $("howMsg").textContent = howMessage();
  document.querySelectorAll(".pack button").forEach(b=>b.setAttribute("aria-pressed", String(q[b.dataset.k]===Number(b.dataset.n))));
- const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s]}))).filter(x=>!q[x.k]).slice(0,3);
+ const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s],i}))).filter(x=>!q[x.k] && !soldOut(x.i)).slice(0,3);
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for ${bothPrices(x.p)}">+ ${x.t} · ${bothPrices(x.p)}</button>`).join("");
  if(TAKES_CARD) showWays();
@@ -452,7 +464,7 @@ function sendOrder(){
  // What a returning customer has saved here is never sent with a card order.
  const nm = card ? "" : $("nm").value.trim(), ph = card ? "" : $("ph").value.trim(), how=$("how").value, nt=$("nt").value.trim();
  const typed = how===LOCAL ? [$("ad").value.trim()] : how===SHIPPED ? [$("sa").value.trim(), $("sc").value.trim()] : [];
- const ad = [...(card ? [] : typed), how===SHIPPED ? `${st} ${zip}` : zip].join(", ");
+ const ad = how===LOCAL && !card && typed[0] ? localAddress(typed[0], zip) : [...(card ? [] : typed), how===SHIPPED ? `${st} ${zip}` : zip].join(", ");
  // [message, where to jump] for the first thing that is missing
  const problem = () => {
   if(!L.length) return ["Add at least one jar.", "menu"];
@@ -630,7 +642,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 28-Dec-5</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-1</p>
 <script src="track.js"></script>
 </body>
 </html>
