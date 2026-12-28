@@ -116,7 +116,7 @@ def test_page_loads_with_menu_prices_images(form):
     assert p.locator(".item").count() == 5
     txt = p.inner_text("#menu")
     for want in ("Nimbu Mirch", "8 oz · $12.99 Zelle · $13.51 card", "Sardi ka Magic", "12 oz · $18.99 Zelle · $19.75 card", "Hari Mirch",
-                 "OG Masala", "6 oz (set of 2) · $15.99 Zelle · $16.63 card", "12 oz · $16.99 Zelle · $17.67 card", "Butter Tomato", "Contains milk"):
+                 "OG Masala", "6 oz (set of 2) · $16.99 Zelle · $17.67 card", "12 oz · $15.99 Zelle · $16.63 card", "Butter Tomato", "Contains milk"):
         assert want in txt
     assert "10 oz" not in txt and "6 oz · " not in txt, "6 oz is sold only as a set of two"
     p.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')")
@@ -143,10 +143,10 @@ def test_cart_totals_and_items_in_bar(form):
 @pytest.mark.parametrize("key,label,price", [(NIMBU, "1 x Nimbu Mirch 8 oz", "$12.99"),
                                              (SARDI, "1 x Sardi ka Magic 12 oz", "$18.99"),
                                              (HARI, "1 x Hari Mirch 8 oz", "$12.99"),
-                                             (OG_SET, "1 x OG Masala 6 oz (set of 2)", "$15.99"),
-                                             (OG_12, "1 x OG Masala 12 oz", "$16.99"),
-                                             (BT_SET, "1 x Butter Tomato 6 oz (set of 2)", "$15.99"),
-                                             (BT_12, "1 x Butter Tomato 12 oz", "$16.99")])
+                                             (OG_SET, "1 x OG Masala 6 oz (set of 2)", "$16.99"),
+                                             (OG_12, "1 x OG Masala 12 oz", "$15.99"),
+                                             (BT_SET, "1 x Butter Tomato 6 oz (set of 2)", "$16.99"),
+                                             (BT_12, "1 x Butter Tomato 12 oz", "$15.99")])
 def test_each_plus_button_adds_its_own_product(form, key, label, price):
     form.add(key)
     assert form.bar() == (price, label)
@@ -231,23 +231,23 @@ def test_special_characters_survive(form):
 
 
 def test_prices_in_cents_never_show_stray_digits(form):
-    """Three of 15.99 is 47.97, not 47.970000000000006, on every button, line and total."""
+    """Three of 16.99 is 50.97, not 50.96999999999999, on every button, line and total."""
     for k in (NIMBU, SARDI, HARI, OG_SET, OG_12, BT_SET, BT_12):
         form.add(k, 3)
     p = form.page
     assert p.evaluate(r"(document.body.innerText.match(/\$\d+\.\d+/g)||[]).filter(x=>!/^\$\d+\.\d\d$/.test(x))") == []
-    assert "3 sets$47.97card $49.89" in "".join(p.locator(".pack").nth(5).inner_text().split("\n")).replace("\t", "")
+    assert "3 sets$50.97card $53.01" in "".join(p.locator(".pack").nth(5).inner_text().split("\n")).replace("\t", "")
     form.details(); form.send()
     d = form.posts[0]
     assert d["total"] == 332.79 and d["due"] == "332.79" and d["jars"] == 27
-    assert "- 3 x Butter Tomato 6 oz (set of 2) = $47.97" in form.wa_message()
+    assert "- 3 x Butter Tomato 6 oz (set of 2) = $50.97" in form.wa_message()
 
 
 def test_og_masala_set_is_one_price_and_two_jars(form):
     form.add(OG_SET, 2); form.add(OG_12); form.details(); form.send()
     d = form.posts[0]
-    assert (d["items"], d["jars"], d["total"]) == ("2 x OG Masala 6 oz (set of 2); 1 x OG Masala 12 oz", 5, 48.97)
-    assert "- 2 x OG Masala 6 oz (set of 2) = $31.98" in form.wa_message()
+    assert (d["items"], d["jars"], d["total"]) == ("2 x OG Masala 6 oz (set of 2); 1 x OG Masala 12 oz", 5, 49.97)
+    assert "- 2 x OG Masala 6 oz (set of 2) = $33.98" in form.wa_message()
 
 
 # ---------- the problems seen in real use ----------
@@ -633,9 +633,9 @@ def test_packs_set_the_number_of_jars(form, n, total):
 
 def test_pack_of_sets(form):
     form.tap(f'button[data-k="{OG_SET}"][data-n="2"]')
-    assert form.bar() == ("$31.98", "2 x OG Masala 6 oz (set of 2)")
+    assert form.bar() == ("$33.98", "2 x OG Masala 6 oz (set of 2)")
     form.details(); form.send()
-    assert form.posts[0]["jars"] == 4 and form.posts[0]["total"] == 31.98
+    assert form.posts[0]["jars"] == 4 and form.posts[0]["total"] == 33.98
 
 
 def test_add_ons_add_what_is_missing(form):
