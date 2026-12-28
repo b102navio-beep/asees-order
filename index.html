@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Asees Foods – Order</title>
 <meta property="og:title" content="Asees Foods – Order">
-<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles, and OG Masala sauce. Order on WhatsApp, pay by Zelle.">
+<meta property="og:description" content="Nimbu Mirch, Hari Mirch and Sardi ka Magic pickles, and OG Masala and Butter Tomato sauces. Order on WhatsApp, pay by Zelle.">
 <meta property="og:image" content="https://order.aseesfoodsllc.com/og.jpg">
 <meta property="og:url" content="https://order.aseesfoodsllc.com/">
 <meta property="og:type" content="website">
@@ -99,7 +99,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </style>
 <main class="wrap">
 <section>
-<h2>Pickles and sauce</h2>
+<h2>Pickles and sauces</h2>
 <div id="menu"></div>
 <p class="note">Keep everything refrigerated once you get it.</p>
 </section>
@@ -225,10 +225,11 @@ const ZELLE = "aseesfoods";  // ASEES FOODS LLC Zelle tag
 const WA = "15512976601";
 const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
 const ITEMS = [
- {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",b:["Tangy lemon with green chilli","No preservatives","Good with dal, rice and parathas"],p:{"8 oz":12}},
- {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",b:["Sweet and sour winter pickle","Jaggery and apple cider vinegar, no preservatives","Good with parathas, or straight from the jar"],p:{"12 oz":18}},
- {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",b:["Hot, with lemon and mustard seeds","No preservatives","Good with dal, rice and eggs"],p:{"8 oz":12}},
- {n:"OG Masala",d:"Mild masala sauce",i:"masala.jpg",b:["Mild tomato and onion base, ready to cook with","Extra virgin olive oil, no preservatives","Freezes for up to 90 days"],p:{"6 oz (set of 2)":18,"12 oz":16}}
+ {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",b:["Tangy lemon with green chilli","No preservatives","Good with dal, rice and parathas"],p:{"8 oz":12.99}},
+ {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",b:["Sweet and sour winter pickle","Jaggery and apple cider vinegar, no preservatives","Good with parathas, or straight from the jar"],p:{"12 oz":18.99}},
+ {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",b:["Hot, with lemon and mustard seeds","No preservatives","Good with dal, rice and eggs"],p:{"8 oz":12.99}},
+ {n:"OG Masala",d:"Mild masala sauce",i:"masala.jpg",b:["Mild tomato and onion base, ready to cook with","Extra virgin olive oil, no preservatives","Freezes for up to 90 days"],p:{"6 oz (set of 2)":15.99,"12 oz":16.99}},
+ {n:"Butter Tomato",d:"Tomato and butter sauce",i:"butter.jpg",b:["Tomato, ginger and garlic with organic butter","Extra virgin olive oil, a little cane sugar","Contains milk"],p:{"6 oz (set of 2)":15.99,"12 oz":16.99}}
 ];
 // A size sold as "(set of 2)" is one line and one price, but two jars. Keep names, prices and sets in step with SHOPIFY_ITEMS in ShopifySync.gs.
 const jarsIn = s => Number((s.match(/set of (\d+)/)||[0,1])[1]);
@@ -255,6 +256,7 @@ const CARD_NOTE = `Card prices are ${CARD_PCT}% higher than Zelle prices to cove
 const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
+const times = (v,n) => Math.round(v*n*100)/100; // the price of n of them, to the cent
 const byCard = () => TAKES_CARD && $("pay").value===CARD;
 const bothPrices = v => TAKES_CARD ? `$${money(v)} (card $${money(cardPrice(v))})` : `$${money(v)}`;
 const HEARD = ["Friend or family","WhatsApp","Instagram","Google","Other"];
@@ -266,13 +268,13 @@ const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
 const packName = (s,n) => `${n} ${jarsIn(s)>1 ? "set" : "jar"}${n>1 ? "s" : ""}`;
 
 $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}" alt="${it.n} label" width="800" height="425" loading="lazy"><b>${it.n}</b><small>${it.d}</small><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul><div class="sizes">${
- Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · ${TAKES_CARD ? `<b class="two">$${it.p[s]}</b> Zelle · <b class="two">$${money(cardPrice(it.p[s]))}</b> card` : `$${it.p[s]}`}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack" role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${it.p[s]*n}</b>${TAKES_CARD ? `<b>card $${money(cardPrice(it.p[s])*n)}</b>` : ""}</button>`).join("")}</div></div>`).join("")
+ Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · ${TAKES_CARD ? `<b class="two">$${money(it.p[s])}</b> Zelle · <b class="two">$${money(cardPrice(it.p[s]))}</b> card` : `$${money(it.p[s])}`}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack" role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${money(times(it.p[s],n))}</b>${TAKES_CARD ? `<b>card $${money(times(cardPrice(it.p[s]),n))}</b>` : ""}</button>`).join("")}</div></div>`).join("")
 }</div></div>`).join("");
 
 $("pay").innerHTML = ["Zelle", ...(TAKES_CARD?[CARD]:[])].map(p=>`<option>${p}</option>`).join("");
 
 function lines(card = byCard()){
- return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:Math.round(v*(card?cardPrice(ITEMS[i].p[s]):ITEMS[i].p[s])*100)/100,c:v*jarsIn(s)}});
+ return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:times(card?cardPrice(ITEMS[i].p[s]):ITEMS[i].p[s],v),c:v*jarsIn(s)}});
 }
 const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
 const jarCount = () => lines().reduce((a,b)=>a+b.c,0);
@@ -624,7 +626,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 27-Dec-2</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 28-Dec-1</p>
 <script src="track.js"></script>
 </body>
 </html>
