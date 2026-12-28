@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Our Story | Asees Foods</title>
+<meta name="description" content="How Asees Foods was born: wholesome, home-cooked Indian food, rooted in our Punjabi heritage and made in small batches.">
+<link rel="canonical" href="https://order.aseesfoodsllc.com/story/">
+<meta property="og:title" content="Our Story | Asees Foods">
+<meta property="og:description" content="Asees means blessings, benediction and divine grace.">
+<meta property="og:image" content="https://order.aseesfoodsllc.com/og.jpg">
+<meta property="og:url" content="https://order.aseesfoodsllc.com/story/">
+<meta property="og:type" content="website">
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,600;1,700&family=Montserrat:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2e2a24;--gold:#c9a227;--chi:#b5211b;--grn:#2f5e35}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.7 Montserrat,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:0 20px}
+header{padding:20px 0 18px;border-bottom:4px solid var(--gold)}
+header img{display:block;width:min(340px,80%);height:auto;margin:0 auto}
+main.wrap{padding-top:32px;padding-bottom:44px}
+h1{font:italic 700 clamp(2.3rem,9vw,3rem)/1.08 Fraunces,Georgia,serif;margin:0 0 20px;color:var(--chi)}
+p{margin:0 0 20px}
+.born,.sign{font:italic 600 24px/1.3 Fraunces,Georgia,serif;color:var(--grn)}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;background:var(--grn);color:#fff;font-weight:600;text-decoration:none}
+:focus-visible{outline:3px solid var(--chi);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt="Asees Foods — A blessing in every jar" width="900" height="281"></header>
+<main class="wrap">
+<!-- The same story is on Shopify, on the page "Our Story" (/pages/about). Change both together. -->
+<h1>Our Story</h1>
+<p>I have always believed that my purpose in life is to feed people. Few things bring me greater joy than gathering loved ones around my table and nourishing them with wholesome food. I believe that the emotions with which we cook are carried into the food we serve, nourishing not only the body but also the soul.</p>
+<p>As my children grew older and moved to different cities, I found myself wanting to bring the comfort of home-cooked Indian food into their everyday lives. I wanted them to enjoy a nourishing, authentic Indian meal without spending hours in the kitchen, maintaining an extensive collection of spices, or having the aromas of cooking linger in their apartments.</p>
+<p class="born">And so, Asees Foods was born.</p>
+<p>Asees means blessings, benediction and divine grace. At Asees Foods, we believe that clean, wholesome and soulful food is central to our well-being.</p>
+<p>Rooted in our Punjabi heritage, our offerings are lovingly prepared in small batches using carefully selected ingredients, with no additives. Every product carries the warmth of tradition, the comfort of home and the intention to nourish.</p>
+<p>From our kitchen to yours, may every meal be a little more comforting, every gathering a little more joyful, and every bite filled with love and blessings.</p>
+<p class="sign">With love and Asees.</p>
+<a class="btn" id="order" href="/">Go to the order form</a>
+</main>
+<script>
+// Opened from the order form: close this tab, so the customer returns to the jars they had already picked.
+document.getElementById("order").addEventListener("click", e => {
+ if (!window.opener || window.opener.closed) return;
+ e.preventDefault();
+ window.opener.focus();
+ window.close();
+ setTimeout(() => { location.href = "/"; }, 300);
+});
+</script>
+</body>
+</html>
