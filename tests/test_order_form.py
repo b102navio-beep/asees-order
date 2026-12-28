@@ -26,6 +26,7 @@ DEVICES = {
 
 NIMBU, SARDI, HARI = "0|8 oz", "1|12 oz", "2|8 oz"
 OG_SET, OG_12 = "3|6 oz (set of 2)", "3|12 oz"
+BT_SET, BT_12 = "4|6 oz (set of 2)", "4|12 oz"
 
 
 @pytest.fixture(scope="session")
@@ -111,10 +112,10 @@ def form(request, browser):
 
 def test_page_loads_with_menu_prices_images(form):
     p = form.page
-    assert p.locator(".item").count() == 4
+    assert p.locator(".item").count() == 5
     txt = p.inner_text("#menu")
-    for want in ("Nimbu Mirch", "8 oz · $12 Zelle · $12.48 card", "Sardi ka Magic", "12 oz · $18 Zelle · $18.72 card", "Hari Mirch",
-                 "OG Masala", "6 oz (set of 2) · $18 Zelle · $18.72 card", "12 oz · $16 Zelle · $16.64 card"):
+    for want in ("Nimbu Mirch", "8 oz · $12.99 Zelle · $13.51 card", "Sardi ka Magic", "12 oz · $18.99 Zelle · $19.75 card", "Hari Mirch",
+                 "OG Masala", "6 oz (set of 2) · $15.99 Zelle · $16.63 card", "12 oz · $16.99 Zelle · $17.67 card", "Butter Tomato", "Contains milk"):
         assert want in txt
     assert "10 oz" not in txt and "6 oz · " not in txt, "6 oz is sold only as a set of two"
     p.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')")
@@ -133,16 +134,18 @@ def test_page_loads_with_menu_prices_images(form):
 
 def test_cart_totals_and_items_in_bar(form):
     form.add(NIMBU, 2); form.add(SARDI); form.add(HARI)
-    assert form.bar() == ("$54", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz, 1 x Hari Mirch 8 oz")
+    assert form.bar() == ("$57.96", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz, 1 x Hari Mirch 8 oz")
     form.remove(NIMBU); form.remove(HARI); form.remove(HARI)  # cannot go below zero
-    assert form.bar() == ("$30", "1 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
+    assert form.bar() == ("$31.98", "1 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
 
 
-@pytest.mark.parametrize("key,label,price", [(NIMBU, "1 x Nimbu Mirch 8 oz", "$12"),
-                                             (SARDI, "1 x Sardi ka Magic 12 oz", "$18"),
-                                             (HARI, "1 x Hari Mirch 8 oz", "$12"),
-                                             (OG_SET, "1 x OG Masala 6 oz (set of 2)", "$18"),
-                                             (OG_12, "1 x OG Masala 12 oz", "$16")])
+@pytest.mark.parametrize("key,label,price", [(NIMBU, "1 x Nimbu Mirch 8 oz", "$12.99"),
+                                             (SARDI, "1 x Sardi ka Magic 12 oz", "$18.99"),
+                                             (HARI, "1 x Hari Mirch 8 oz", "$12.99"),
+                                             (OG_SET, "1 x OG Masala 6 oz (set of 2)", "$15.99"),
+                                             (OG_12, "1 x OG Masala 12 oz", "$16.99"),
+                                             (BT_SET, "1 x Butter Tomato 6 oz (set of 2)", "$15.99"),
+                                             (BT_12, "1 x Butter Tomato 12 oz", "$16.99")])
 def test_each_plus_button_adds_its_own_product(form, key, label, price):
     form.add(key)
     assert form.bar() == (price, label)
@@ -191,15 +194,15 @@ def test_zelle_pickup_order(form):
     assert len(form.posts) == 1 and len(form.whatsapp) == 1
     d = form.posts[0]
     assert d["oid"].startswith("AS-") and len(d["oid"]) == 12
-    assert (d["items"], d["jars"], d["total"], d["due"]) == ("2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz", 3, 42, "42")
+    assert (d["items"], d["jars"], d["total"], d["due"]) == ("2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz", 3, 44.97, "44.97")
     assert (d["pay"], d["zelleName"], d["how"], d["notes"]) == ("Zelle", "ASHA R", "Pickup", "Ring bell")
     msg = form.wa_message()
     assert form.whatsapp[0].startswith("https://wa.me/15512976601?text=")
-    for want in (f"New ASEES order {d['oid']}", "- 2 x Nimbu Mirch 8 oz = $24", "- 1 x Sardi ka Magic 12 oz = $18",
-                 "Total: $42", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell", "Jars total: $42", "Pickup: Free"):
+    for want in (f"New ASEES order {d['oid']}", "- 2 x Nimbu Mirch 8 oz = $25.98", "- 1 x Sardi ka Magic 12 oz = $18.99",
+                 "Total: $44.97", "Name: Asha Rao", "Pickup", "Paying by: Zelle", "Notes: Ring bell", "Jars total: $44.97", "Pickup: Free"):
         assert want in msg
     p = form.page
-    assert p.is_visible("#done") and p.inner_text("#dtot") == "$42" and p.inner_text("#oid") == d["oid"]
+    assert p.is_visible("#done") and p.inner_text("#dtot") == "$44.97" and p.inner_text("#oid") == d["oid"]
     assert p.is_visible("#zelleBox")
     assert "aseesfoods" in p.inner_text("#zelleBox") and "ASEES FOODS LLC" in p.inner_text("#zelleBox")
     assert p.evaluate("(()=>{const i=document.querySelector('#zelleBox img');return !!i && i.naturalWidth>0})()")
@@ -211,10 +214,10 @@ def test_local_delivery_order(form):
     form.details(how="Local delivery", address="5 Test Lane, Allendale")
     form.send()
     d = form.posts[0]
-    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19, "Zelle", "", "Local delivery", "5 Test Lane, Allendale, 07401")
-    for want in ("Jars total: $12", "Delivery charge: $7", "Total: $19", "Delivery: 5 Test Lane, Allendale, 07401"):
+    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19.99, "Zelle", "", "Local delivery", "5 Test Lane, Allendale, 07401")
+    for want in ("Jars total: $12.99", "Delivery charge: $7", "Total: $19.99", "Delivery: 5 Test Lane, Allendale, 07401"):
         assert want in form.wa_message()
-    assert form.page.inner_text("#dtot") == "$19" and form.page.is_visible("#zelleBox")
+    assert form.page.inner_text("#dtot") == "$19.99" and form.page.is_visible("#zelleBox")
 
 
 def test_special_characters_survive(form):
@@ -226,11 +229,24 @@ def test_special_characters_survive(form):
     assert "Name: Rhea D'Souza & Co" in msg and 'Notes: Gate code #12 "back" 🙏' in msg
 
 
+def test_prices_in_cents_never_show_stray_digits(form):
+    """Three of 15.99 is 47.97, not 47.970000000000006, on every button, line and total."""
+    for k in (NIMBU, SARDI, HARI, OG_SET, OG_12, BT_SET, BT_12):
+        form.add(k, 3)
+    p = form.page
+    assert p.evaluate(r"(document.body.innerText.match(/\$\d+\.\d+/g)||[]).filter(x=>!/^\$\d+\.\d\d$/.test(x))") == []
+    assert "3 sets$47.97card $49.89" in "".join(p.locator(".pack").nth(5).inner_text().split("\n")).replace("\t", "")
+    form.details(); form.send()
+    d = form.posts[0]
+    assert d["total"] == 332.79 and d["due"] == "332.79" and d["jars"] == 27
+    assert "- 3 x Butter Tomato 6 oz (set of 2) = $47.97" in form.wa_message()
+
+
 def test_og_masala_set_is_one_price_and_two_jars(form):
     form.add(OG_SET, 2); form.add(OG_12); form.details(); form.send()
     d = form.posts[0]
-    assert (d["items"], d["jars"], d["total"]) == ("2 x OG Masala 6 oz (set of 2); 1 x OG Masala 12 oz", 5, 52)
-    assert "- 2 x OG Masala 6 oz (set of 2) = $36" in form.wa_message()
+    assert (d["items"], d["jars"], d["total"]) == ("2 x OG Masala 6 oz (set of 2); 1 x OG Masala 12 oz", 5, 48.97)
+    assert "- 2 x OG Masala 6 oz (set of 2) = $31.98" in form.wa_message()
 
 
 # ---------- the problems seen in real use ----------
@@ -253,10 +269,10 @@ def test_next_order_starts_with_empty_cart(form):
     assert len(form.posts) == 1, "editing details alone must not create an order"
     form.add(SARDI)
     assert form.page.inner_text("#go") == "Send order on WhatsApp"
-    assert form.bar() == ("$18", "1 x Sardi ka Magic 12 oz")
+    assert form.bar() == ("$18.99", "1 x Sardi ka Magic 12 oz")
     form.send()
     assert len(form.posts) == 2
-    assert form.posts[1]["items"] == "1 x Sardi ka Magic 12 oz" and form.posts[1]["total"] == 18
+    assert form.posts[1]["items"] == "1 x Sardi ka Magic 12 oz" and form.posts[1]["total"] == 18.99
     assert form.posts[1]["oid"] != form.posts[0]["oid"]
     assert "Nimbu" not in form.wa_message(-1)
 
@@ -324,7 +340,7 @@ def test_copy_buttons(browser):
     f.ctx.grant_permissions(["clipboard-read", "clipboard-write"])
     f.add(SARDI); f.details(pay="Zelle"); f.send()
     f.tap("#cz"); assert f.page.evaluate("navigator.clipboard.readText()") == "aseesfoods"
-    f.tap("#ca"); assert f.page.evaluate("navigator.clipboard.readText()") == "18"
+    f.tap("#ca"); assert f.page.evaluate("navigator.clipboard.readText()") == "18.99"
     f.close()
 
 
@@ -344,19 +360,19 @@ def test_ways_to_get_the_jars(form):
     p = form.page
     assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]
     form.add(NIMBU)
-    assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz")
+    assert form.bar() == ("$12.99", "1 x Nimbu Mirch 8 oz")
     p.select_option("#how", "Local delivery")
-    assert form.bar() == ("$19", "1 x Nimbu Mirch 8 oz")
+    assert form.bar() == ("$19.99", "1 x Nimbu Mirch 8 oz")
     assert "within 5 miles of Allendale" in p.inner_text("#howMsg") and p.is_visible("#sz")
     p.select_option("#how", "Drop-off (NY and CT)")
-    assert form.bar() == ("$12", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
+    assert form.bar() == ("$12.99", "1 x Nimbu Mirch 8 oz") and not p.is_visible("#ad")
     assert "Free drop-off for customers in New York and Connecticut" in p.inner_text("#howMsg")
 
 
 def test_drop_off_order(form):
     form.add(SARDI); form.details(how="Drop-off (NY and CT)"); form.send()
     d = form.posts[0]
-    assert (d["how"], d["address"], d["total"]) == ("Drop-off (NY and CT)", "07401", 18)
+    assert (d["how"], d["address"], d["total"]) == ("Drop-off (NY and CT)", "07401", 18.99)
     assert "Drop-off (NY and CT), ZIP 07401" in form.wa_message()
 
 
@@ -423,28 +439,28 @@ def ship(request, browser):
 def test_shipped_order_adds_the_live_price(ship):
     f = ship()
     f.add(NIMBU, 2); f.add(SARDI); f.ship_to(name="Asha Rao")
-    assert f.bar() == ("$52.83", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
+    assert f.bar() == ("$55.80", "2 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
     assert f.quotes == [{"action": "shipQuote", "items": "2 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz",
                          "state": "NY", "zip": "10580"}], "one request, with no name, phone, street or city"
     f.send()
     d = f.posts[0]
-    assert (d["total"], d["due"], d["how"], d["address"]) == (52.83, "52.83", "Ship to me", "1 Main St, Rye, NY 10580")
-    for want in ("Shipping (USPS Ground Advantage): $10.83", "Total: $52.83", "Ship to: 1 Main St, Rye, NY 10580"):
+    assert (d["total"], d["due"], d["how"], d["address"]) == (55.8, "55.80", "Ship to me", "1 Main St, Rye, NY 10580")
+    for want in ("Shipping (USPS Ground Advantage): $10.83", "Total: $55.80", "Ship to: 1 Main St, Rye, NY 10580"):
         assert want in f.wa_message()
-    assert f.page.inner_text("#dtot") == "$52.83"
+    assert f.page.inner_text("#dtot") == "$55.80"
 
 
 def test_changing_jars_or_zip_gets_a_new_price(ship):
     f = ship(USPS, dict(USPS, price=11.16), dict(USPS, price=12))
     f.add(NIMBU); f.ship_to()
-    assert f.bar()[0] == "$22.83"
-    f.add(HARI); assert f.bar()[0] == "$24", "the old price must not carry over to different jars"
-    f.page.wait_for_timeout(1000); assert f.bar()[0] == "$35.16"
+    assert f.bar()[0] == "$23.82"
+    f.add(HARI); assert f.bar()[0] == "$25.98", "the old price must not carry over to different jars"
+    f.page.wait_for_timeout(1000); assert f.bar()[0] == "$37.14"
     f.page.fill("#sz", "14202"); f.page.wait_for_timeout(1000)
-    assert f.bar()[0] == "$36" and len(f.quotes) == 3
+    assert f.bar()[0] == "$37.98" and len(f.quotes) == 3
     f.page.select_option("#how", "Pickup")
-    assert f.bar() == ("$24", "1 x Nimbu Mirch 8 oz, 1 x Hari Mirch 8 oz")
-    f.send(); assert f.posts[0]["total"] == 24 and "Shipping" not in f.wa_message()
+    assert f.bar() == ("$25.98", "1 x Nimbu Mirch 8 oz, 1 x Hari Mirch 8 oz")
+    f.send(); assert f.posts[0]["total"] == 25.98 and "Shipping" not in f.wa_message()
 
 
 @pytest.mark.parametrize("reply", [None, {"ok": False, "error": "We don't ship there yet."}, {"ok": True}])
@@ -454,15 +470,15 @@ def test_no_price_means_no_order_until_it_works(ship, reply):
     assert f.posts == [] and f.whatsapp == []
     assert ("We don't ship there yet." if reply and "error" in reply else "couldn't get a shipping price") in f.page.inner_text("#err2")
     f.page.wait_for_timeout(500); f.send()
-    assert len(f.posts) == 1 and f.posts[0]["total"] == 22.83
+    assert len(f.posts) == 1 and f.posts[0]["total"] == 23.82
 
 
 def test_any_number_of_jars_can_ship(ship):
     f = ship(USPS, dict(USPS, price=24.5))
     f.add(NIMBU, 3); f.ship_to(); f.add(NIMBU, 4); f.page.wait_for_timeout(1000)
-    assert f.quotes[-1]["items"] == "7 x Nimbu Mirch 8 oz" and f.bar()[0] == "$108.50"
+    assert f.quotes[-1]["items"] == "7 x Nimbu Mirch 8 oz" and f.bar()[0] == "$115.43"
     f.send()
-    assert f.posts[0]["jars"] == 7 and f.posts[0]["total"] == 108.5
+    assert f.posts[0]["jars"] == 7 and f.posts[0]["total"] == 115.43
 
 
 @pytest.mark.parametrize("field,value,msg", [("sa", "", "Enter your street address."), ("sc", "", "Enter your city."),
@@ -485,27 +501,27 @@ def test_charges_are_shown_separately_before_and_after_send(form):
     assert not p.is_visible("#sumBox")
     form.add(NIMBU, 2); form.add(SARDI)
     form.details(how="Local delivery", address="5 Test Lane")
-    want = [["2 x Nimbu Mirch 8 oz", "$24"], ["1 x Sardi ka Magic 12 oz", "$18"], ["Jars total", "$42"],
-            ["Delivery charge Local delivery, within 5 miles of Allendale", "$7"], ["Total to pay", "$49"]]
+    want = [["2 x Nimbu Mirch 8 oz", "$25.98"], ["1 x Sardi ka Magic 12 oz", "$18.99"], ["Jars total", "$44.97"],
+            ["Delivery charge Local delivery, within 5 miles of Allendale", "$7"], ["Total to pay", "$51.97"]]
     assert rows(form, "#sum") == want
-    assert p.inner_text("#split") == "Jars $42 + delivery charge $7"
+    assert p.inner_text("#split") == "Jars $44.97 + delivery charge $7"
     form.send()
-    assert rows(form, "#dsum") == want and p.inner_text("#dtot") == "$49" and form.posts[0]["total"] == 49
+    assert rows(form, "#dsum") == want and p.inner_text("#dtot") == "$51.97" and form.posts[0]["total"] == 51.97
 
 
 @pytest.mark.parametrize("how,name", [("Pickup", "Pickup"), ("Drop-off (NY and CT)", "Drop-off")])
 def test_no_charge_says_free(form, how, name):
     form.add(HARI); form.page.select_option("#how", how)
     got = rows(form, "#sum")
-    assert got[1] == ["Jars total", "$12"] and got[2][0].startswith(name) and got[2][1] == "Free" and got[3] == ["Total to pay", "$12"]
+    assert got[1] == ["Jars total", "$12.99"] and got[2][0].startswith(name) and got[2][1] == "Free" and got[3] == ["Total to pay", "$12.99"]
 
 
 def test_shipping_is_never_shown_as_free_before_the_price_is_in(ship):
     f = ship()
     f.add(NIMBU); f.page.select_option("#how", "Ship to me")
-    assert rows(f, "#sum")[2:] == [["Shipping charge", "Price to come"], ["Total before shipping", "$12"]]
+    assert rows(f, "#sum")[2:] == [["Shipping charge", "Price to come"], ["Total before shipping", "$12.99"]]
     f.ship_to()
-    assert rows(f, "#sum")[2:] == [["Shipping charge Shipping (USPS Ground Advantage)", "$10.83"], ["Total to pay", "$22.83"]]
+    assert rows(f, "#sum")[2:] == [["Shipping charge Shipping (USPS Ground Advantage)", "$10.83"], ["Total to pay", "$23.82"]]
 
 
 # ---------- visit counting (track.js) ----------
@@ -585,9 +601,9 @@ def test_shipping_is_the_starting_choice(ship):
     assert p.input_value("#how") == "Ship to me" and p.is_visible("#sa") and not p.is_visible("#ad")
     f.add(NIMBU); p.fill("#nm", "Asha Rao"); p.fill("#ph", "9145550100")
     p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580"); p.wait_for_timeout(1000)
-    assert p.inner_text("#tot") == "$22.83"
+    assert p.inner_text("#tot") == "$23.82"
     p.select_option("#how", "Pickup")
-    assert not p.is_visible("#sa") and p.inner_text("#tot") == "$12"
+    assert not p.is_visible("#sa") and p.inner_text("#tot") == "$12.99"
 
 
 def test_ships_to_48_states_and_dc(form):
@@ -600,11 +616,11 @@ def test_ships_to_48_states_and_dc(form):
 def test_trust_badges_and_benefits_show(form):
     p = form.page
     assert p.locator(".trust li").count() == 4 and p.is_visible(".trust")
-    assert [c.locator("ul li").count() for c in p.locator(".item").all()] == [3, 3, 3, 3]
+    assert [c.locator("ul li").count() for c in p.locator(".item").all()] == [3, 3, 3, 3, 3]
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), "no sideways scrolling"
 
 
-@pytest.mark.parametrize("n,total", [(1, "$12"), (2, "$24"), (3, "$36")])
+@pytest.mark.parametrize("n,total", [(1, "$12.99"), (2, "$25.98"), (3, "$38.97")])
 def test_packs_set_the_number_of_jars(form, n, total):
     form.add(NIMBU, 5)
     pack = f'button[data-k="{NIMBU}"][data-n="{n}"]'
@@ -616,9 +632,9 @@ def test_packs_set_the_number_of_jars(form, n, total):
 
 def test_pack_of_sets(form):
     form.tap(f'button[data-k="{OG_SET}"][data-n="2"]')
-    assert form.bar() == ("$36", "2 x OG Masala 6 oz (set of 2)")
+    assert form.bar() == ("$31.98", "2 x OG Masala 6 oz (set of 2)")
     form.details(); form.send()
-    assert form.posts[0]["jars"] == 4 and form.posts[0]["total"] == 36
+    assert form.posts[0]["jars"] == 4 and form.posts[0]["total"] == 31.98
 
 
 def test_add_ons_add_what_is_missing(form):
@@ -627,17 +643,17 @@ def test_add_ons_add_what_is_missing(form):
     names = p.locator("#addons button").all_inner_texts()
     assert len(names) == 3 and not any("Nimbu" in n for n in names)
     form.tap(f'#addons button[data-k="{SARDI}"]')
-    assert form.bar() == ("$30", "1 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
+    assert form.bar() == ("$31.98", "1 x Nimbu Mirch 8 oz, 1 x Sardi ka Magic 12 oz")
     assert not any("Sardi" in n for n in p.locator("#addons button").all_inner_texts())
 
 
 def test_big_shipped_orders_pay_the_quoted_price(ship):
     f = ship(); p = f.page
     f.add(SARDI, 6); f.ship_to()  # $108 of jars
-    assert f.bar()[0] == "$118.83" and rows(f, "#sum")[3] == ["Total to pay", "$118.83"]
+    assert f.bar()[0] == "$124.77" and rows(f, "#sum")[3] == ["Total to pay", "$124.77"]
     assert "free shipping" not in p.inner_text("body").lower() and "shipping is free" not in p.inner_text("body").lower()
     f.send()
-    assert f.posts[0]["total"] == 118.83 and "$10.83" in f.wa_message()
+    assert f.posts[0]["total"] == 124.77 and "$10.83" in f.wa_message()
 
 
 @pytest.mark.parametrize("how,cost,when", [("Pickup", "Pickup is free.", "ready by"), ("Local delivery", "$7", "ready by"),
@@ -665,15 +681,15 @@ def test_extra_jar_is_offered_on_the_page_and_makes_one_order(form):
     form.tap(f'#addons button[data-k="{HARI}"]')
     form.send()
     d, = form.posts
-    assert (d["items"], d["jars"], d["total"], d["due"]) == ("1 x Sardi ka Magic 12 oz; 1 x Hari Mirch 8 oz", 2, 30, "30")
-    assert "Total: $30" in form.wa_message() and len(form.whatsapp) == 1
-    assert p.inner_text("#dtot") == "$30" and form.bar()[0] == "$0"
+    assert (d["items"], d["jars"], d["total"], d["due"]) == ("1 x Sardi ka Magic 12 oz; 1 x Hari Mirch 8 oz", 2, 31.98, "31.98")
+    assert "Total: $31.98" in form.wa_message() and len(form.whatsapp) == 1
+    assert p.inner_text("#dtot") == "$31.98" and form.bar()[0] == "$0"
     form.tap("#paid"); assert "Thank you" in p.inner_text("#paidMsg") and len(form.posts) == 1 and not p.is_visible("#paid")
 
 
 def test_one_tap_on_send_places_the_order(form):
     form.add(NIMBU); form.details(); form.tap("#go")
-    assert len(form.posts) == 1 and form.posts[0]["total"] == 12 and form.page.locator("dialog").count() == 0
+    assert len(form.posts) == 1 and form.posts[0]["total"] == 12.99 and form.page.locator("dialog").count() == 0
 
 
 # ---------- less to fill in ----------
@@ -699,7 +715,7 @@ def test_returning_customer_only_picks_jars_and_sends(ship):
     assert p.is_visible("#meNote") and p.input_value("#nm") == "Asha Rao" and p.input_value("#ss") == "NY"
     f.add(SARDI); p.wait_for_timeout(1000); f.send()
     first, second = f.posts
-    assert second["items"] == "1 x Sardi ka Magic 12 oz" and second["total"] == 28.83
+    assert second["items"] == "1 x Sardi ka Magic 12 oz" and second["total"] == 29.82
     assert all(first[k] == second[k] for k in ("name", "phone", "how", "address"))
 
 
@@ -733,7 +749,7 @@ def test_big_order_checks_the_zip(ship):
     f.add(SARDI, 6); f.ship_to(zip_="90001"); f.send()
     assert f.posts == [] and "doesn't match the state" in f.page.inner_text("#err")
     f.ship_to(); f.send()
-    assert len(f.posts) == 1 and f.posts[0]["total"] == 118.83
+    assert len(f.posts) == 1 and f.posts[0]["total"] == 124.77
 
 
 @pytest.mark.parametrize("today,ready", [("2027-01-13", "Tue, Jan 19"), ("2026-11-24", "Mon, Nov 30"), ("2027-07-01", "Wed, Jul 7")])
@@ -761,7 +777,7 @@ def test_customers_can_choose_card_and_zelle_is_first(form):
     assert p.inner_text("#band") == "Pick your jars, then pay by Zelle or card."
     form.add(HARI)
     p.check('input[name="way"][value="Credit or debit card"]')
-    assert form.bar()[0] == "$12.48" and p.inner_text("#go") == "Continue to card payment"
+    assert form.bar()[0] == "$13.51" and p.inner_text("#go") == "Continue to card payment"
 
 
 def card_form(ship, reply, state="open", filled=True):
@@ -787,7 +803,7 @@ def card_form(ship, reply, state="open", filled=True):
         return f
     p.fill("#nm", "Test Customer"); p.fill("#ph", "(914) 555-0100")
     p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580")
-    p.wait_for_function("document.querySelector('#other').textContent.includes('54.94')")
+    p.wait_for_function("document.querySelector('#other').textContent.includes('58.03')")
     return f
 
 
@@ -811,18 +827,18 @@ def orders(f):
 
 def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship):
     f = card_form(ship, PAY_PAGE)
-    assert "$12 Zelle" in f.page.inner_text("#menu") and "$12.48 card" in f.page.inner_text("#menu")
+    assert "$12.99 Zelle" in f.page.inner_text("#menu") and "$13.51 card" in f.page.inner_text("#menu")
     ways = f.page.inner_text("#ways")
-    assert "$52.83" in ways and "$54.94" in ways
+    assert "$55.80" in ways and "$58.03" in ways
     assert "4% higher" in f.page.inner_text("#cardWhy")
-    assert "Paying by card costs $2.11 more" in f.page.inner_text("#cardWhy") and "Costs $2.11 more" in ways
-    assert "$2.11 more" in f.page.inner_text("#other")
+    assert "Paying by card costs $2.23 more" in f.page.inner_text("#cardWhy") and "Costs $2.23 more" in ways
+    assert "$2.23 more" in f.page.inner_text("#other")
     f.page.check("#ways input[value^=Credit]")
-    assert "54.94" in f.page.inner_text("#tot") and "52.83" in f.page.inner_text("#other")
-    assert "$2.11 more than Zelle" in f.page.inner_text("#other") and "$2.11 more than paying by Zelle" in f.page.inner_text("#sum")
+    assert "58.03" in f.page.inner_text("#tot") and "55.80" in f.page.inner_text("#other")
+    assert "$2.23 more than Zelle" in f.page.inner_text("#other") and "$2.23 more than paying by Zelle" in f.page.inner_text("#sum")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
     pay_page(f); come_back(f)
-    assert f.page.inner_text("#clink") == "Pay $54.94 by card"
+    assert f.page.inner_text("#clink") == "Pay $58.03 by card"
     assert "4% higher than Zelle prices" in f.page.inner_text("#cardNote")
 
 
@@ -834,19 +850,19 @@ def test_card_order_is_placed_only_after_it_is_paid(ship):
     pay_page(f)
     assert not orders(f) and not f.whatsapp
     come_back(f); p.wait_for_timeout(500)
-    assert f.card[0]["action"] == "cardOrder" and f.card[0]["total"] == 54.94 and len(f.card[0]["key"]) == 24
+    assert f.card[0]["action"] == "cardOrder" and f.card[0]["total"] == 58.03 and len(f.card[0]["key"]) == 24
     assert any(d["action"] == "cardStatus" for d in f.card)
     # not paid: no order, no WhatsApp message, and the jars are still in the cart
     assert not f.whatsapp and not orders(f) and not p.is_visible("#walink") and not p.is_visible("#survey")
     assert "only once your card payment goes through" in p.inner_text("#done")
-    p.wait_for_function("document.querySelector('#tot').textContent === '$54.94'")  # the shipping price is asked again
+    p.wait_for_function("document.querySelector('#tot').textContent === '$58.03'")  # the shipping price is asked again
     f.state = "paid"
     p.wait_for_selector("#walink", state="visible", timeout=9000)
     assert "Paid" in p.inner_text("#dhead") and "confirmed" in p.inner_text("#cardOk")
     assert not p.is_visible("#cardPay") and not p.is_visible("#paid") and p.is_visible("#survey") and p.inner_text("#tot") == "$0"
     f.tap("#walink")
     p.wait_for_timeout(300)
-    assert "PAID by card" in f.wa_message() and "$54.94" in f.wa_message() and "PENDING" not in f.wa_message()
+    assert "PAID by card" in f.wa_message() and "$58.03" in f.wa_message() and "PENDING" not in f.wa_message()
     assert not orders(f)  # the order sheet saves it itself
 
 
@@ -860,7 +876,7 @@ def test_card_customer_can_go_back_and_pay_by_zelle(ship):
     assert f.card[-1]["action"] == "cardCancel" and f.card[-1]["key"] == f.card[0]["key"] and not p.is_visible("#done")
     p.check("#ways input[value=Zelle]")
     f.send()
-    assert len(f.whatsapp) == 1 and "$52.83" in f.wa_message() and "PAYMENT PENDING" in f.wa_message()
+    assert len(f.whatsapp) == 1 and "$55.80" in f.wa_message() and "PAYMENT PENDING" in f.wa_message()
     assert len(orders(f)) == 1 and orders(f)[0]["oid"] != f.card[0]["oid"]
 
 
@@ -879,7 +895,7 @@ def test_paid_card_order_is_confirmed_on_return(ship):
     p.check("#ways input[value^=Credit]")
     pay_page(f); f.state = "paid"; come_back(f)
     p.wait_for_selector("#cardOk", state="visible")
-    assert "$54.94" in p.inner_text("#cardOk") and p.inner_text("#tot") == "$0" and not orders(f)
+    assert "$58.03" in p.inner_text("#cardOk") and p.inner_text("#tot") == "$0" and not orders(f)
     p.reload(); assert not p.is_visible("#done"), "a finished order doesn't come back"
 
 
@@ -914,8 +930,8 @@ def card_only(ship, how, zip_):
     return f
 
 
-@pytest.mark.parametrize("how,zip_,address,total", [("Ship to me", "10580", "NY 10580", 54.94), ("Local delivery", "07450", "07450", 50.96),
-                                                    ("Pickup", "07401", "07401", 43.68), ("Drop-off (NY and CT)", "10001", "10001", 43.68)])
+@pytest.mark.parametrize("how,zip_,address,total", [("Ship to me", "10580", "NY 10580", 58.03), ("Local delivery", "07450", "07450", 54.05),
+                                                    ("Pickup", "07401", "07401", 46.77), ("Drop-off (NY and CT)", "10001", "10001", 46.77)])
 def test_card_customer_types_only_a_zip(ship, how, zip_, address, total):
     f = card_only(ship, how, zip_)
     pay_page(f)
