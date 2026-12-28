@@ -39,10 +39,21 @@ def browser():
         b.close()
 
 
+def all_in_stock(ctx):
+    """Which jars are sold out changes from week to week, so the other tests run with everything in stock."""
+    def page(route):
+        if route.request.resource_type != "document":
+            return route.fallback()
+        body = (ROOT / "index.html").read_text() if URL.startswith("file:") else route.fetch().text()
+        body = re.sub(r"const SOLD_OUT = \[.*?\];", "const SOLD_OUT = [];", body)
+        route.fulfill(status=200, content_type="text/html; charset=utf-8", body=body)
+    ctx.route(re.compile("^" + re.escape(URL) + r"/?(\?.*)?$"), page)
+
+
 class Form:
     """Page object for the order form, with the order log and WhatsApp stubbed."""
 
-    def __init__(self, browser, device, log_status=200, query=""):
+    def __init__(self, browser, device, log_status=200, query="", sold_out=False):
         self.ctx = browser.new_context(**DEVICES[device])
         self.page = self.ctx.new_page()
         self.mobile = DEVICES[device].get("has_touch", False)
@@ -61,6 +72,8 @@ class Form:
                 route.fulfill(status=log_status, body="ok")
 
         self.page.route("**/macros/**", log)
+        if not sold_out:
+            all_in_stock(self.ctx)
         self.ctx.route("https://wa.me/**", lambda r: (self.whatsapp.append(r.request.url), r.fulfill(status=200, body="wa")))
         self.page.goto(URL + query)
         self.page.wait_for_load_state("networkidle")
@@ -583,7 +596,7 @@ def test_google_gets_no_personal_code(browser):
 
     ctx.route(lambda u: u.startswith("http"), serve)
     page.goto(live + "?from=p-7k2m9x"); page.wait_for_timeout(300)
-    page.click(f'button[data-k="{NIMBU}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.fill("#sz", "07401"); page.click("#go")
+    page.click(f'button[data-k="{HARI}"][data-d="1"]'); page.fill("#nm", "Asha Rao"); page.fill("#ph", "9145550100"); page.select_option("#how", "Pickup"); page.fill("#sz", "07401"); page.click("#go")
     page.wait_for_timeout(500)
     layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
     assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
@@ -1008,7 +1021,7 @@ def test_story_link_opens_and_returns_to_the_same_order(browser, device):
     ctx.route("https://script.google.com/**", lambda r: r.fulfill(status=200, body="ok"))
     form = ctx.new_page()
     form.goto(site + "/")
-    form.get_by_role("button", name="Add one Nimbu Mirch 8 oz", exact=True).click()
+    form.get_by_role("button", name="Add one Hari Mirch 8 oz", exact=True).click()
     with ctx.expect_page() as opened:
         form.get_by_role("link", name="Read our story").click()
     story = opened.value
@@ -1019,7 +1032,7 @@ def test_story_link_opens_and_returns_to_the_same_order(browser, device):
         # The tab can close before Playwright's click returns. The close event is what is checked.
         with contextlib.suppress(PlaywrightError):
             story.get_by_role("link", name="Go to the order form").click()
-    assert form.locator("#o08oz").inner_text() == "1"
+    assert form.locator("#o28oz").inner_text() == "1"
     ctx.close()
 
 
@@ -1039,3 +1052,22 @@ def test_local_delivery_address_is_complete_for_shopify(form, typed, zip_, want)
     # The pattern the order sheet's script (shopAddress_) needs; without it Shopify saves no address at all.
     assert re.match(r"^(.+),\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$", want)
     assert f"Delivery: {want}" in form.wa_message()
+
+
+# ---------- sold out ----------
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_sold_out_jars_are_shown_but_cannot_be_added(browser, device):
+    f = Form(browser, device, sold_out=True); p = f.page
+    names = re.findall(r'"([^"]+)"', re.search(r"const SOLD_OUT = \[(.*?)\];", p.content()).group(1))
+    assert p.locator(".item").count() == 5
+    for card in p.locator(".item").all():
+        out = card.locator("h3").inner_text() in names
+        assert card.get_by_text("Sold out for now").count() == (card.locator(".sz").count() if out else 0)
+        assert (card.locator("button[data-k]:visible").count() == 0) == out
+    f.add(HARI)
+    offered = " ".join(p.locator("#addons button").all_inner_texts())
+    assert offered and not any(n in offered for n in names)
+    f.details(); f.send()
+    assert f.posts[0]["items"] == "1 x Hari Mirch 8 oz" and f.errors == []
+    f.close()

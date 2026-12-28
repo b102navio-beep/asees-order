@@ -56,7 +56,7 @@ section{margin-bottom:20px}
 h2{font-size:24px;margin-bottom:8px}
 .item{display:grid;grid-template-columns:78px 1fr;gap:0 12px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px 4px;margin-bottom:8px}
 /* The picture on the label's left side. The whole label is behind "About this jar". */
-.item .pic{width:78px;height:80px;border-radius:6px;background:#fff no-repeat -3px -5px/208px 104px}
+.item .pic{width:66px;justify-self:center;height:80px;border-radius:6px;background:#fff no-repeat -3px -5px/208px 104px}
 .item h3{margin:0;font:italic 700 21px/1.15 Fraunces,Georgia,serif;color:var(--chi)}
 .item small{display:block;color:var(--grn);font-size:13px;font-weight:600;line-height:1.35}
 .more{min-height:36px;border:0;background:none;padding:0;color:var(--grn);font-size:14px;font-weight:600;text-decoration:underline}
@@ -73,6 +73,7 @@ h2{font-size:24px;margin-bottom:8px}
 .sz b{display:block}
 .qty{flex:none;display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .qty button{width:44px;border:0;background:transparent;color:var(--ink);font-size:20px}
+.sold{color:var(--chi);font-weight:600}
 .qty output{width:30px;text-align:center;font-weight:600}
 label{display:block;font-size:15px;font-weight:600;margin:10px 0 3px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -232,6 +233,9 @@ const ITEMS = [
  {n:"OG Masala",d:"Mild masala sauce",i:"masala.jpg",b:["Mild tomato and onion base, ready to cook with","Extra virgin olive oil, no preservatives","Freezes for up to 90 days"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}},
  {n:"Butter Tomato",d:"Tomato and butter sauce. Contains milk",i:"butter.jpg",b:["Tomato, ginger and garlic with organic butter","Extra virgin olive oil, a little cane sugar"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}}
 ];
+// Jars that are sold out: still shown, but nobody can add them. Take a name out of this list when it is back in stock.
+const SOLD_OUT = ["Nimbu Mirch","Sardi ka Magic"];
+const soldOut = i => SOLD_OUT.includes(ITEMS[i].n);
 // A size sold as "(set of 2)" is one line and one price, but two jars. Keep names, prices and sets in step with SHOPIFY_ITEMS in ShopifySync.gs.
 const jarsIn = s => Number((s.match(/set of (\d+)/)||[0,1])[1]);
 // Local delivery: flat fee, ZIP codes whose centre is within 5 miles (straight line) of Allendale, NJ 07401.
@@ -275,7 +279,7 @@ const $ = id => document.getElementById(id);
 const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
 
 $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><div class="pic" style="background-image:url('${it.i}?v=${LABELS}')"></div><div><h3>${it.n}</h3><small>${it.d}</small><button type="button" class="more" aria-expanded="false" aria-controls="about${i}" aria-label="About ${it.n}">About this jar</button></div><div class="about" id="about${i}" hidden><img src="${it.i}?v=${LABELS}" alt="${it.n} label" width="800" height="400" loading="lazy"><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="sizes">${
- Object.keys(it.p).map(s=>`<div class="sz"><span><b>${s}</b>${TAKES_CARD ? `$${money(it.p[s])} Zelle · $${money(cardPrice(it.p[s]))} card` : `$${money(it.p[s])}`}</span><div class="qty"><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
+ Object.keys(it.p).map(s=>`<div class="sz"><span><b>${s}</b>${TAKES_CARD ? `$${money(it.p[s])} Zelle · $${money(cardPrice(it.p[s]))} card` : `$${money(it.p[s])}`}</span>${soldOut(i) ? `<b class="sold">Sold out for now</b>` : ""}<div class="qty"${soldOut(i) ? " hidden" : ""}><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
 }</div></div>`).join("");
 $("menu").addEventListener("click",e=>{
  const b = e.target.closest(".more"); if(!b) return;
@@ -379,7 +383,7 @@ function render(){
  $("totName").textContent = L.length && $("how").value===SHIPPED && !fee ? "Before shipping" : "Total";
  $("sumBox").hidden = !L.length; $("sum").innerHTML = L.length ? summary(L,jars,fee,tot) : "";
  $("howMsg").textContent = howMessage();
- const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s]}))).filter(x=>!q[x.k]).slice(0,3);
+ const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s],i}))).filter(x=>!q[x.k] && !soldOut(x.i)).slice(0,3);
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for ${bothPrices(x.p)}">+ ${x.t} · ${bothPrices(x.p)}</button>`).join("");
  if(TAKES_CARD) showWays();
@@ -636,7 +640,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 28-Dec-8</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-2</p>
 <script src="track.js"></script>
 </body>
 </html>
