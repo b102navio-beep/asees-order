@@ -10,6 +10,7 @@ import contextlib
 import json
 import os
 import pathlib
+import re
 from urllib.parse import unquote
 
 import pytest
@@ -215,8 +216,8 @@ def test_local_delivery_order(form):
     form.details(how="Local delivery", address="5 Test Lane, Allendale")
     form.send()
     d = form.posts[0]
-    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19.99, "Zelle", "", "Local delivery", "5 Test Lane, Allendale, 07401")
-    for want in ("Jars total: $12.99", "Delivery charge: $7", "Total: $19.99", "Delivery: 5 Test Lane, Allendale, 07401"):
+    assert (d["total"], d["pay"], d["zelleName"], d["how"], d["address"]) == (19.99, "Zelle", "", "Local delivery", "5 Test Lane, Allendale, NJ 07401")
+    for want in ("Jars total: $12.99", "Delivery charge: $7", "Total: $19.99", "Delivery: 5 Test Lane, Allendale, NJ 07401"):
         assert want in form.wa_message()
     assert form.page.inner_text("#dtot") == "$19.99" and form.page.is_visible("#zelleBox")
 
@@ -1012,3 +1013,21 @@ def test_story_link_opens_and_returns_to_the_same_order(browser, device):
             story.get_by_role("link", name="Go to the order form").click()
     assert form.locator("#o08oz").inner_text() == "1"
     ctx.close()
+
+
+# ---------- local delivery address ----------
+
+@pytest.mark.parametrize("typed,zip_,want", [
+    ("5 Test Lane", "07450", "5 Test Lane, Ridgewood, NJ 07450"),
+    ("5 Test Lane, Ridgewood", "07450", "5 Test Lane, Ridgewood, NJ 07450"),
+    ("5 Test Lane, ridgewood, NJ 07450", "07450", "5 Test Lane, Ridgewood, NJ 07450"),
+    ("5 Test Lane, Apt 2, Ridgewood nj", "07450", "5 Test Lane, Apt 2, Ridgewood, NJ 07450"),
+    ("5 Ridgewood Ave", "07450", "5 Ridgewood Ave, Ridgewood, NJ 07450"),
+    ("12 Elm St, Upper Saddle River", "07458", "12 Elm St, Upper Saddle River, Saddle River, NJ 07458"),
+])
+def test_local_delivery_address_is_complete_for_shopify(form, typed, zip_, want):
+    form.add(HARI); form.details(how="Local delivery", address=typed, zip_=zip_); form.send()
+    assert form.posts[0]["address"] == want
+    # The pattern the order sheet's script (shopAddress_) needs; without it Shopify saves no address at all.
+    assert re.match(r"^(.+),\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$", want)
+    assert f"Delivery: {want}" in form.wa_message()

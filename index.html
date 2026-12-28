@@ -239,7 +239,15 @@ const ITEMS = [
 const jarsIn = s => Number((s.match(/set of (\d+)/)||[0,1])[1]);
 // Local delivery: flat fee, ZIP codes whose centre is within 5 miles (straight line) of Allendale, NJ 07401.
 const LOCAL_FEE = 7;
-const LOCAL_ZIPS = ["07401","07417","07423","07430","07432","07446","07450","07451","07452","07458","07463","07481","07656","07676","07677"];
+const LOCAL_TOWNS = {"07401":"Allendale","07417":"Franklin Lakes","07423":"Ho-Ho-Kus","07430":"Mahwah","07432":"Midland Park","07446":"Ramsey","07450":"Ridgewood","07451":"Ridgewood","07452":"Glen Rock","07458":"Saddle River","07463":"Waldwick","07481":"Wyckoff","07656":"Park Ridge","07676":"Township of Washington","07677":"Woodcliff Lake"};
+const LOCAL_ZIPS = Object.keys(LOCAL_TOWNS);
+// "Street, Town, NJ 07450". Shopify drops an address that has no town and state, so they are filled in from the ZIP code,
+// whether or not the customer typed them too.
+function localAddress(typed, zip){
+ const town = LOCAL_TOWNS[zip], cut = typed.replace(/[\s,]+\d{5}(-\d{4})?$/,"").replace(/[\s,]+(NJ|N\.J\.|New Jersey)$/i,"").split(",").map(x=>x.trim()).filter(Boolean);
+ if(cut.length>1 && town && cut[cut.length-1].toLowerCase()===town.toLowerCase()) cut.pop();
+ return `${cut.join(", ")}, ${town ? town+", " : ""}NJ ${zip}`;
+}
 // Shipping at Shopify's live price, and the starting choice. false = customers don't see it. While it is off,
 // opening the page with ?shiptest=1 shows it for testing.
 const SHIP_ON = true;
@@ -452,7 +460,7 @@ function sendOrder(){
  // What a returning customer has saved here is never sent with a card order.
  const nm = card ? "" : $("nm").value.trim(), ph = card ? "" : $("ph").value.trim(), how=$("how").value, nt=$("nt").value.trim();
  const typed = how===LOCAL ? [$("ad").value.trim()] : how===SHIPPED ? [$("sa").value.trim(), $("sc").value.trim()] : [];
- const ad = [...(card ? [] : typed), how===SHIPPED ? `${st} ${zip}` : zip].join(", ");
+ const ad = how===LOCAL && !card && typed[0] ? localAddress(typed[0], zip) : [...(card ? [] : typed), how===SHIPPED ? `${st} ${zip}` : zip].join(", ");
  // [message, where to jump] for the first thing that is missing
  const problem = () => {
   if(!L.length) return ["Add at least one jar.", "menu"];
@@ -630,7 +638,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 28-Dec-5</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 28-Dec-6</p>
 <script src="track.js"></script>
 </body>
 </html>
