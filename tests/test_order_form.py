@@ -6,13 +6,14 @@ Live: ASEES_URL=https://order.aseesfoodsllc.com python3 -m pytest -q tests/
 The order log (Apps Script) and WhatsApp are stubbed, so no real order is created.
 Each test runs on three screens: iPhone, Android phone and desktop (Chromium engine).
 """
+import contextlib
 import json
 import os
 import pathlib
 from urllib.parse import unquote
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = os.environ.get("ASEES_URL") or (ROOT / "index.html").as_uri()
@@ -982,3 +983,32 @@ def test_zip_saved_by_the_older_form_is_kept(form):
     p = form.page
     p.evaluate("""localStorage.setItem("asees_me", JSON.stringify({nm:"Asha Rao",ph:"9145550100",how:"Local delivery",ad:"12 Elm St",dz:"07450",sa:"",sc:"",ss:"",sz:"",zn:""}))""")
     p.reload(); assert p.input_value("#sz") == "07450"
+
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_story_link_opens_and_returns_to_the_same_order(browser, device):
+    """The story opens beside the form, and its button comes back to the jars already picked."""
+    ctx = browser.new_context(**DEVICES[device])
+    site = os.environ.get("ASEES_URL", "https://order.test").rstrip("/")
+    if not os.environ.get("ASEES_URL"):
+        def serve(route):
+            path = route.request.url[len(site):].split("?")[0].lstrip("/")
+            file = ROOT / (path + "index.html" if path == "" or path.endswith("/") else path)
+            route.fulfill(path=str(file)) if file.is_file() else route.fulfill(status=404)
+        ctx.route(site + "/**", serve)
+    ctx.route("https://script.google.com/**", lambda r: r.fulfill(status=200, body="ok"))
+    form = ctx.new_page()
+    form.goto(site + "/")
+    form.get_by_role("button", name="Add one Nimbu Mirch 8 oz", exact=True).click()
+    with ctx.expect_page() as opened:
+        form.get_by_role("link", name="Read our story").click()
+    story = opened.value
+    assert story.get_by_role("heading", name="Our Story").is_visible()
+    assert "And so, Asees Foods was born." in story.inner_text("main")
+    assert story.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with story.expect_event("close"):
+        # The tab can close before Playwright's click returns. The close event is what is checked.
+        with contextlib.suppress(PlaywrightError):
+            story.get_by_role("link", name="Go to the order form").click()
+    assert form.locator("#o08oz").inner_text() == "1"
+    ctx.close()
