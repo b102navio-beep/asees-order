@@ -27,76 +27,73 @@ button{min-height:44px;cursor:pointer}
 <body>
 
 <style>
-header{padding:20px 0 18px;border-bottom:4px solid var(--tur)}
-header img{display:block;width:min(420px,100%);height:auto;margin:0 auto}
-.band{background:var(--grn);color:#fbf6ea;text-align:center;padding:12px 18px;font-weight:600}
-.band b{letter-spacing:.12em}
-.story{margin:0;padding:12px 18px 0;text-align:center}
-.story a{display:inline-block;padding:9px 14px;color:var(--chi);font:italic 700 20px Fraunces,Georgia,serif;text-underline-offset:4px}
+header{padding:10px 0;border-bottom:4px solid var(--tur)}
+header img{display:block;width:min(210px,100%);height:auto;margin:0 auto}
+.band{background:var(--grn);color:#fbf6ea;text-align:center;padding:8px 12px;font-size:14px;font-weight:600}
+.story{margin:0;padding:2px 18px 0;text-align:center}
+.story a{display:inline-block;padding:7px 12px;color:var(--chi);font:italic 700 17px Fraunces,Georgia,serif;text-underline-offset:4px}
 </style>
 <header><div class="wrap">
 <h1><img src="logo.png" alt="Asees Foods — A blessing in every jar" width="900" height="281"></h1>
 </div></header>
-<div class="band"><b>ORDER FORM</b><br><span id="band">Pick your jars, send the order on WhatsApp, then pay by Zelle.</span></div>
+<div class="band"><span id="band">Pick your jars, send the order on WhatsApp, then pay by Zelle.</span></div>
 <p class="story"><a href="/story/" target="_blank" rel="opener">Read our story</a></p>
 <style>
-.trust{list-style:none;margin:0 auto;padding:14px 18px 10px;max-width:760px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:13px;line-height:1.35;font-weight:600}
-.trust svg{display:block;width:26px;height:26px;margin:0 auto 4px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-@media (max-width:560px){.trust{grid-template-columns:1fr 1fr}}
+.trust{list-style:none;margin:0 auto;padding:2px 18px 0;max-width:760px;text-align:center;font-size:13px;line-height:1.4;font-weight:600;color:var(--mute)}
+.trust li{display:inline}
+.trust li+li::before{content:" · "}
 </style>
 <ul class="trust" aria-label="Why order from us">
-<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 14M5 19c2-4 5-7 9-9"/></svg>No preservatives</li>
-<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v3H8zM7 6h10l1 3v11H6V9zM6 13h12"/></svg>Made in small batches</li>
-<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3 8-8 9-5-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg>Broken jar? We replace or refund it</li>
-<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.500-4A8 8 0 1 1 8.500 19z"/></svg>Questions? WhatsApp us at 551-297-6601</li>
+<li>No preservatives</li>
+<li>Small batches</li>
+<li>Broken jar? We replace or refund it</li>
+<li>WhatsApp 551-297-6601</li>
 </ul>
 
 <style>
-main{padding:22px 0 40px}
-section{margin-bottom:26px}
-h2{font-size:26px;margin-bottom:12px}
-.item{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:12px}
-.item img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}
-.item b{font:italic 700 24px Fraunces,Georgia,serif;color:var(--chi)}
-.item small{display:block;color:var(--grn);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.item ul{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
-.item li{padding-left:20px;position:relative}
-.item li::before{content:"\2713";position:absolute;left:0;color:var(--grn);font-weight:700}
-.pack{display:flex;gap:8px;flex-basis:100%}
-.pack button{flex:1;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:14px;line-height:1.25;padding:6px 4px}
-.pack button b{font:700 15px Montserrat,system-ui,sans-serif;color:inherit;display:block}
-.pack button[aria-pressed=true]{border-color:var(--grn);background:#eef4ee;box-shadow:inset 0 0 0 1px var(--grn)}
+main.wrap{padding-top:14px;padding-bottom:40px}
+section{margin-bottom:20px}
+h2{font-size:24px;margin-bottom:8px}
+.item{display:grid;grid-template-columns:78px 1fr;gap:0 12px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px 4px;margin-bottom:8px}
+/* The picture on the label's left side. The whole label is behind "About this jar". */
+.item .pic{width:66px;justify-self:center;height:80px;border-radius:6px;background:#fff no-repeat -3px -5px/208px 104px}
+.item h3{margin:0;font:italic 700 21px/1.15 Fraunces,Georgia,serif;color:var(--chi)}
+.item small{display:block;color:var(--grn);font-size:13px;font-weight:600;line-height:1.35}
+.more{min-height:36px;border:0;background:none;padding:0;color:var(--grn);font-size:14px;font-weight:600;text-decoration:underline}
+.about{grid-column:1/-1;padding:4px 0 10px}
+.about img{display:block;width:100%;height:auto;border-radius:8px}
+.about ul{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
+.about li{padding-left:20px;position:relative}
+.about li::before{content:"\2713";position:absolute;left:0;color:var(--grn);font-weight:700}
 .addons[hidden],.pbtn[hidden]{display:none!important}
 .addons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .addons button,.ask button{border:1px solid var(--grn);border-radius:10px;background:#fff;color:var(--grn);font-weight:600;font-size:14px;padding:6px 12px}
-.sizes{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
-.sz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 100%}
-.sz span{min-width:78px}
-.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sizes{grid-column:1/-1;margin-top:4px}
+.sz{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
+.sz b{display:block}
+.qty{flex:none;display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .qty button{width:44px;border:0;background:transparent;color:var(--ink);font-size:20px}
 .sold{color:var(--chi);font-weight:600}
 .qty output{width:30px;text-align:center;font-weight:600}
-label{display:block;font-weight:600;margin:12px 0 4px}
+label{display:block;font-size:15px;font-weight:600;margin:10px 0 3px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:0 10px}
 .note{color:var(--mute);font-size:14px}
 [hidden]{display:none!important}
-.item .two{font:700 15px Montserrat,system-ui,sans-serif;color:var(--ink)}
-#ways{border:0;margin:12px 0 0;padding:0}
-#ways legend{font-weight:600;padding:0;margin-bottom:4px}
-#ways label{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+#ways{border:0;margin:0;padding:0}
+#ways legend{font-size:15px;font-weight:600;padding:0;margin-bottom:4px}
+#ways div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ways label{display:grid;grid-template-columns:20px 1fr;align-items:center;align-content:center;gap:2px 8px;margin:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.25;cursor:pointer}
 #ways label:has(:checked){border-color:var(--grn);background:#eef4ee;box-shadow:inset 0 0 0 1px var(--grn)}
 #ways input{width:20px;height:20px;margin:0;accent-color:var(--grn)}
-#ways strong{margin-left:auto}
+#ways strong{grid-column:2;font-size:15px}
+#cardWhy{margin:6px 0 0}
 #cardBox{border:2px solid var(--tur);border-radius:12px;padding:12px;margin:10px 0}
-#cardWhy{margin:10px 0;padding:12px;border:2px solid #b45309;border-radius:12px;background:#fff7e6;color:#3b2a10}
-.confirm{margin:10px 0;padding:12px;border:2px solid var(--grn);border-radius:12px;background:#eef4ee;font-weight:600}
+.confirm{margin:10px 0;padding:9px 12px;font-size:15px;border:2px solid var(--grn);border-radius:12px;background:#eef4ee;font-weight:600}
 #cardNote{margin:0 0 12px;font-weight:600;color:#8a3d05}
-#cardWhy b{display:block;font-size:1.1em}
 #ways small{display:block;font-weight:600;color:#8a3d05}
 #cardBox .safe{margin:0}
 #meClear{border:0;background:none;padding:0 4px;color:var(--grn);font-weight:600;text-decoration:underline}
-#other{display:block;margin-top:4px}
 .safe{display:flex;gap:10px;margin:12px 0 0;font-size:14px}
 .safe svg{flex:none;width:26px;height:26px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linejoin:round}
 .safe a{color:inherit}
@@ -115,7 +112,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <label for="pay" id="payLabel">Pay with</label>
 <select id="pay"></select>
 <fieldset id="ways" hidden><legend>Pay with</legend></fieldset>
-<p id="cardWhy" role="status" hidden></p>
+<p class="note" id="cardWhy" hidden></p>
 <div class="row">
 <div><label for="how">Pickup or delivery</label>
 <select id="how"></select></div>
@@ -136,31 +133,31 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <div><label for="sz">ZIP code</label><input id="sz" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
 <div id="stBox"><label for="ss">State</label><select id="ss" autocomplete="address-level1"><option value="">Choose</option></select></div>
 </div>
-<p id="zelleWhy" class="confirm">Your order is confirmed once we receive your Zelle payment.</p>
+<p id="zelleWhy" class="confirm">Your order is confirmed once we receive your Zelle payment. After you tap Send, we'll show the exact amount and how to pay.</p>
 <div id="cardBox" hidden>
 <p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>Next, Shopify asks for your name, phone, email, address and card. Please add your phone number so we can reach you about your order. We never see your card number.</span></p>
 </div>
-<div id="zPre" hidden style="margin:10px 0;padding:12px;border:2px solid var(--tur);border-radius:12px">
-<p style="margin:0 0 8px"><b>Zelle to ASEES FOODS LLC</b>, Zelle tag <b>aseesfoods</b>. Scan in your bank's app:</p>
-<img src="zelle.png" alt="Zelle QR code to pay ASEES FOODS LLC" width="600" height="673" style="display:block;width:min(180px,60%);height:auto">
-<p class="note" style="margin:8px 0 0">Tap Send first: we'll show your order number and exact amount to pay.</p>
-</div>
-<div id="znBox" hidden><label for="zn">Name on your Zelle account (only if different from your name above)</label><input id="zn" autocomplete="off"></div>
+<div id="znBox" hidden><label for="zn">Name on Zelle, if different</label><input id="zn" autocomplete="off"></div>
 <label for="nt">Notes (optional)</label>
-<textarea id="nt" rows="2"></textarea>
+<textarea id="nt" rows="1"></textarea>
 </form>
 </section>
 
 <style>
-.total{position:sticky;bottom:0;background:var(--grn);color:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-.total strong{font:italic 700 28px Fraunces,Georgia,serif}
+.total{position:sticky;bottom:0;background:var(--grn);color:#fff;border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;font-size:14px;line-height:1.3}
+.total>div{flex:1 0 106px}
+.total strong{display:inline-block;font:italic 700 24px/1.15 Fraunces,Georgia,serif}
+#other{display:block;font-size:13px}
+/* Read out by screen readers; on screen the jars are in the list above. */
+@media (max-width:359px){.total .btn{max-width:136px;padding:4px 8px}}
+#cnt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sum{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .sum th,.sum td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
 .sum td{text-align:right;white-space:nowrap;padding-left:14px}
 .sum .sub th,.sum .sub td{font-weight:700}
 .sum small{font-weight:400}
 .sum .all th,.sum .all td{border-bottom:0;font-weight:700;font-size:20px;color:var(--chi)}
-.btn{border:0;border-radius:10px;padding:0 18px;font-weight:600;background:#fff;color:var(--grn)}
+.btn{flex:0 1 auto;max-width:164px;border:0;border-radius:10px;padding:4px 14px;font-size:15px;line-height:1.2;font-weight:600;background:#fff;color:var(--grn)}
 #err{color:var(--chi);font-weight:600;min-height:1.5em}
 </style>
 <section id="sumBox" hidden>
@@ -170,7 +167,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </section>
 <p id="err" role="alert"></p>
 <div class="total">
-<div>Total <strong id="tot">$0</strong><br><small id="cnt">No jars yet</small><br><small id="split"></small><b id="other" hidden></b></div>
+<div><span id="totName">Total</span> <strong id="tot">$0</strong><b id="other" hidden></b><span id="cnt" role="status">No jars yet</span></div>
 <p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
 </div>
@@ -234,7 +231,7 @@ const ITEMS = [
  {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",b:["Sweet and sour winter pickle","Jaggery and apple cider vinegar, no preservatives","Good with parathas, or straight from the jar"],p:{"12 oz":18.99}},
  {n:"Hari Mirch",d:"Green chilli pickle",i:"hari.jpg",b:["Hot, with lemon and mustard seeds","No preservatives","Good with dal, rice and eggs"],p:{"8 oz":12.99}},
  {n:"OG Masala",d:"Mild masala sauce",i:"masala.jpg",b:["Mild tomato and onion base, ready to cook with","Extra virgin olive oil, no preservatives","Freezes for up to 90 days"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}},
- {n:"Butter Tomato",d:"Tomato and butter sauce",i:"butter.jpg",b:["Tomato, ginger and garlic with organic butter","Extra virgin olive oil, a little cane sugar","Contains milk"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}}
+ {n:"Butter Tomato",d:"Tomato and butter sauce. Contains milk",i:"butter.jpg",b:["Tomato, ginger and garlic with organic butter","Extra virgin olive oil, a little cane sugar"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}}
 ];
 // Jars that are sold out: still shown, but nobody can add them. Take a name out of this list when it is back in stock.
 const SOLD_OUT = ["Nimbu Mirch","Sardi ka Magic"];
@@ -281,11 +278,14 @@ const q = {};
 const $ = id => document.getElementById(id);
 const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
 
-const packName = (s,n) => `${n} ${jarsIn(s)>1 ? "set" : "jar"}${n>1 ? "s" : ""}`;
-
-$("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><img src="${it.i}?v=${LABELS}" alt="${it.n} label" width="800" height="400" loading="lazy"><b>${it.n}</b><small>${it.d}</small><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul><div class="sizes">${
- Object.keys(it.p).map(s=>`<div class="sz"><span>${s} · ${TAKES_CARD ? `<b class="two">$${money(it.p[s])}</b> Zelle · <b class="two">$${money(cardPrice(it.p[s]))}</b> card` : `$${money(it.p[s])}`}</span>${soldOut(i) ? `<b class="sold">Sold out for now</b>` : ""}<div class="qty"${soldOut(i) ? " hidden" : ""}><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div><div class="pack"${soldOut(i) ? " hidden" : ""} role="group" aria-label="${it.n} ${s} packs">${[1,2,3].map(n=>`<button type="button" data-k="${i}|${s}" data-n="${n}" aria-pressed="false">${packName(s,n)}<b>$${money(times(it.p[s],n))}</b>${TAKES_CARD ? `<b>card $${money(times(cardPrice(it.p[s]),n))}</b>` : ""}</button>`).join("")}</div></div>`).join("")
+$("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><div class="pic" style="background-image:url('${it.i}?v=${LABELS}')"></div><div><h3>${it.n}</h3><small>${it.d}</small><button type="button" class="more" aria-expanded="false" aria-controls="about${i}" aria-label="About ${it.n}">About this jar</button></div><div class="about" id="about${i}" hidden><img src="${it.i}?v=${LABELS}" alt="${it.n} label" width="800" height="400" loading="lazy"><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="sizes">${
+ Object.keys(it.p).map(s=>`<div class="sz"><span><b>${s}</b>${TAKES_CARD ? `$${money(it.p[s])} Zelle · $${money(cardPrice(it.p[s]))} card` : `$${money(it.p[s])}`}</span>${soldOut(i) ? `<b class="sold">Sold out for now</b>` : ""}<div class="qty"${soldOut(i) ? " hidden" : ""}><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
 }</div></div>`).join("");
+$("menu").addEventListener("click",e=>{
+ const b = e.target.closest(".more"); if(!b) return;
+ const box = $(b.getAttribute("aria-controls")); box.hidden = !box.hidden;
+ b.setAttribute("aria-expanded", String(!box.hidden)); b.textContent = box.hidden ? "About this jar" : "Close";
+});
 
 $("pay").innerHTML = ["Zelle", ...(TAKES_CARD?[CARD]:[])].map(p=>`<option>${p}</option>`).join("");
 
@@ -372,19 +372,17 @@ function showWays(){
  document.querySelectorAll("#ways label").forEach(l=>{ const c = l.dataset.pay===CARD;
   l.querySelector("strong").textContent = plain ? "$"+money(c?card:plain) : c ? "" : "Lowest price";
   if(c) l.querySelector("small").textContent = plain ? `Costs $${more} more` : `Costs ${CARD_PCT}% more`; });
- $("cardWhy").innerHTML = `<b>Paying by card costs ${plain ? "$"+more : CARD_PCT+"%"} more</b>` + (plain ? `This order is $${money(card)} by card, or $${money(plain)} by Zelle. ` : "") + CARD_NOTE;
  $("other").hidden = !plain;
- $("other").textContent = byCard() ? `Card price: $${more} more than Zelle ($${money(plain)})` : `By card: $${money(card)} ($${more} more)`;
+ $("other").textContent = byCard() ? `By Zelle: $${money(plain)}` : `By card: $${money(card)}`;
 }
 function render(){
  const L = lines(), jars = Math.round(L.reduce((a,b)=>a+b.v,0)*100)/100, fee = L.length ? charge() : null;
  const tot = Math.round((jars+(fee?fee.v:0))*100)/100;
  $("tot").textContent = "$"+money(tot);
  $("cnt").textContent = L.length ? L.map(l=>l.t).join(", ") : "No jars yet";
- $("split").textContent = L.length ? `Jars $${money(jars)} + ${feeName().toLowerCase()} ${fee ? feeText(fee) : feeText(fee).toLowerCase()}` : "";
+ $("totName").textContent = L.length && $("how").value===SHIPPED && !fee ? "Before shipping" : "Total";
  $("sumBox").hidden = !L.length; $("sum").innerHTML = L.length ? summary(L,jars,fee,tot) : "";
  $("howMsg").textContent = howMessage();
- document.querySelectorAll(".pack button").forEach(b=>b.setAttribute("aria-pressed", String(q[b.dataset.k]===Number(b.dataset.n))));
  const more = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>({k:`${i}|${s}`,t:`${it.n} ${s}`,p:it.p[s],i}))).filter(x=>!q[x.k] && !soldOut(x.i)).slice(0,3);
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for ${bothPrices(x.p)}">+ ${x.t} · ${bothPrices(x.p)}</button>`).join("");
@@ -393,7 +391,7 @@ function render(){
 }
 ["menu","addons"].forEach(id=>$(id).addEventListener("click",e=>{
  const b = e.target.closest("button[data-k]"); if(!b) return;
- const k = b.dataset.k; q[k] = b.dataset.n ? Number(b.dataset.n) : Math.max(0,(q[k]||0)+Number(b.dataset.d));
+ const k = b.dataset.k; q[k] = Math.max(0,(q[k]||0)+Number(b.dataset.d));
  const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = q[k];
  if(sent) setSent(false); // starting a new order
  clearErr();
@@ -436,12 +434,12 @@ $("meClear").addEventListener("click",()=>{
 });
 howChanged(); // show the boxes that go with the starting choice
 let oid = "", dueStr = "", lastWa = "", sent = false;
-const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zPre").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); howChanged(); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
+const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); howChanged(); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
 
 if(TAKES_CARD){
  $("band").textContent = "Pick your jars, then pay by Zelle or card.";
- $("pay").hidden = true; $("payLabel").hidden = true; $("ways").hidden = false; $("cardWhy").hidden = false;
- $("ways").insertAdjacentHTML("beforeend", [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value}${o.value===CARD?"<small></small>":""}</span><strong></strong></label>`).join(""));
+ $("pay").hidden = true; $("payLabel").hidden = true; $("ways").hidden = false; $("cardWhy").hidden = false; $("cardWhy").textContent = CARD_NOTE;
+ $("ways").insertAdjacentHTML("beforeend", "<div>" + [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value}${o.value===CARD?"<small></small>":""}</span><strong></strong></label>`).join("") + "</div>");
  $("ways").addEventListener("change",e=>{ $("pay").value = e.target.value; $("pay").dispatchEvent(new Event("change",{bubbles:true})); });
 }
 znShow();
@@ -642,7 +640,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-1</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-2</p>
 <script src="track.js"></script>
 </body>
 </html>

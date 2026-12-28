@@ -129,18 +129,18 @@ def test_page_loads_with_menu_prices_images(form):
     p = form.page
     assert p.locator(".item").count() == 5
     txt = p.inner_text("#menu")
-    for want in ("Nimbu Mirch", "8 oz · $12.99 Zelle · $13.51 card", "Sardi ka Magic", "12 oz · $18.99 Zelle · $19.75 card", "Hari Mirch",
-                 "OG Masala", "6 oz (set of 2) · $16.99 Zelle · $17.67 card", "12 oz · $15.99 Zelle · $16.63 card", "Butter Tomato", "Contains milk"):
+    for want in ("Nimbu Mirch", "8 oz\n$12.99 Zelle · $13.51 card", "Sardi ka Magic", "12 oz\n$18.99 Zelle · $19.75 card", "Hari Mirch",
+                 "OG Masala", "6 oz (set of 2)\n$16.99 Zelle · $17.67 card", "12 oz\n$15.99 Zelle · $16.63 card", "Butter Tomato", "Contains milk"):
         assert want in txt
-    assert "10 oz" not in txt and "6 oz · " not in txt, "6 oz is sold only as a set of two"
+    assert "10 oz" not in txt and "6 oz\n" not in txt, "6 oz is sold only as a set of two"
     p.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')")
     p.wait_for_timeout(800)
     broken = p.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src)")
     assert broken == []
     assert p.locator("#pay option").all_text_contents() == ["Zelle", "Credit or debit card"] and "venmo" not in p.content().lower()
-    # The Zelle QR shows before Send
+    # The Zelle QR waits until the order is sent
     assert p.locator("#pay").input_value() == "Zelle"
-    assert p.locator("#zPre").is_visible() and p.locator("#zPre img").is_visible()
+    assert not any(i.is_visible() for i in p.locator('img[src="zelle.png"]').all())
     assert "preferred" not in p.content().lower()
     assert form.bar() == ("$0", "No jars yet")
 
@@ -250,7 +250,7 @@ def test_prices_in_cents_never_show_stray_digits(form):
         form.add(k, 3)
     p = form.page
     assert p.evaluate(r"(document.body.innerText.match(/\$\d+\.\d+/g)||[]).filter(x=>!/^\$\d+\.\d\d$/.test(x))") == []
-    assert "3 sets$50.97card $53.01" in "".join(p.locator(".pack").nth(5).inner_text().split("\n")).replace("\t", "")
+    assert ["3 x Butter Tomato 6 oz (set of 2)", "$50.97"] in rows(form, "#sum")
     form.details(); form.send()
     d = form.posts[0]
     assert d["total"] == 332.79 and d["due"] == "332.79" and d["jars"] == 27
@@ -519,7 +519,6 @@ def test_charges_are_shown_separately_before_and_after_send(form):
     want = [["2 x Nimbu Mirch 8 oz", "$25.98"], ["1 x Sardi ka Magic 12 oz", "$18.99"], ["Jars total", "$44.97"],
             ["Delivery charge Local delivery, within 5 miles of Allendale", "$7"], ["Total to pay", "$51.97"]]
     assert rows(form, "#sum") == want
-    assert p.inner_text("#split") == "Jars $44.97 + delivery charge $7"
     form.send()
     assert rows(form, "#dsum") == want and p.inner_text("#dtot") == "$51.97" and form.posts[0]["total"] == 51.97
 
@@ -535,8 +534,10 @@ def test_shipping_is_never_shown_as_free_before_the_price_is_in(ship):
     f = ship()
     f.add(NIMBU); f.page.select_option("#how", "Ship to me")
     assert rows(f, "#sum")[2:] == [["Shipping charge", "Price to come"], ["Total before shipping", "$12.99"]]
+    assert f.page.inner_text("#totName") == "Before shipping"
     f.ship_to()
     assert rows(f, "#sum")[2:] == [["Shipping charge Shipping (USPS Ground Advantage)", "$10.83"], ["Total to pay", "$23.82"]]
+    assert f.page.inner_text("#totName") == "Total"
 
 
 # ---------- visit counting (track.js) ----------
@@ -631,25 +632,33 @@ def test_ships_to_48_states_and_dc(form):
 def test_trust_badges_and_benefits_show(form):
     p = form.page
     assert p.locator(".trust li").count() == 4 and p.is_visible(".trust")
-    assert [c.locator("ul li").count() for c in p.locator(".item").all()] == [3, 3, 3, 3, 3]
+    assert [c.locator("ul li").count() for c in p.locator(".item").all()] == [3, 3, 3, 3, 2]
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), "no sideways scrolling"
 
 
-@pytest.mark.parametrize("n,total", [(1, "$12.99"), (2, "$25.98"), (3, "$38.97")])
-def test_packs_set_the_number_of_jars(form, n, total):
-    form.add(NIMBU, 5)
-    pack = f'button[data-k="{NIMBU}"][data-n="{n}"]'
-    form.tap(pack); form.tap(pack)
-    assert form.bar() == (total, f"{n} x Nimbu Mirch 8 oz"), "a pack sets the number, it does not add to it"
-    assert form.page.locator('.pack button[aria-pressed="true"]').count() == 1
-    form.add(NIMBU); assert form.bar()[1] == f"{n + 1} x Nimbu Mirch 8 oz"
+def test_jar_details_open_and_close_without_touching_the_cart(form):
+    p = form.page
+    jar = p.locator(".item").nth(0)
+    assert not jar.locator(".about").is_visible()
+    form.tap(".item:nth-child(1) .more")
+    assert jar.locator(".about img").is_visible() and "Good with dal" in jar.inner_text()
+    assert jar.locator(".more").get_attribute("aria-expanded") == "true" and form.bar() == ("$0", "No jars yet")
+    form.tap(".item:nth-child(1) .more")
+    assert not jar.locator(".about").is_visible()
 
 
-def test_pack_of_sets(form):
-    form.tap(f'button[data-k="{OG_SET}"][data-n="2"]')
-    assert form.bar() == ("$33.98", "2 x OG Masala 6 oz (set of 2)")
-    form.details(); form.send()
-    assert form.posts[0]["jars"] == 4 and form.posts[0]["total"] == 33.98
+@pytest.mark.parametrize("width", [320, 360, 390, 430])
+def test_bar_and_page_fit_narrow_phones(browser, width):
+    f = Form(browser, "iphone"); p = f.page
+    p.set_viewport_size({"width": width, "height": 700})
+    f.add(SARDI, 9)
+    for way in ("Zelle", "Credit or debit card"):
+        p.check(f'input[name="way"][value="{way}"]')
+        assert p.evaluate("document.documentElement.scrollWidth") <= width
+        gap = p.evaluate("""(()=>{const right=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect().right};
+            return document.querySelector('#go').getBoundingClientRect().left-Math.max(...['tot','totName','other'].map(i=>right(document.getElementById(i))))})()""")
+        assert gap >= 0, "the total must not run under the button"
+    f.close()
 
 
 def test_add_ons_add_what_is_missing(form):
@@ -846,11 +855,10 @@ def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship)
     ways = f.page.inner_text("#ways")
     assert "$55.80" in ways and "$58.03" in ways
     assert "4% higher" in f.page.inner_text("#cardWhy")
-    assert "Paying by card costs $2.23 more" in f.page.inner_text("#cardWhy") and "Costs $2.23 more" in ways
-    assert "$2.23 more" in f.page.inner_text("#other")
+    assert "Costs $2.23 more" in ways and f.page.inner_text("#other") == "By card: $58.03"
     f.page.check("#ways input[value^=Credit]")
     assert "58.03" in f.page.inner_text("#tot") and "55.80" in f.page.inner_text("#other")
-    assert "$2.23 more than Zelle" in f.page.inner_text("#other") and "$2.23 more than paying by Zelle" in f.page.inner_text("#sum")
+    assert "$2.23 more than paying by Zelle" in f.page.inner_text("#sum")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
     pay_page(f); come_back(f)
     assert f.page.inner_text("#clink") == "Pay $58.03 by card"
@@ -1054,9 +1062,9 @@ def test_sold_out_jars_are_shown_but_cannot_be_added(browser, device):
     names = re.findall(r'"([^"]+)"', re.search(r"const SOLD_OUT = \[(.*?)\];", p.content()).group(1))
     assert p.locator(".item").count() == 5
     for card in p.locator(".item").all():
-        out = card.locator("> b").inner_text() in names
+        out = card.locator("h3").inner_text() in names
         assert card.get_by_text("Sold out for now").count() == (card.locator(".sz").count() if out else 0)
-        assert (card.locator("button:visible").count() == 0) == out
+        assert (card.locator("button[data-k]:visible").count() == 0) == out
     f.add(HARI)
     offered = " ".join(p.locator("#addons button").all_inner_texts())
     assert offered and not any(n in offered for n in names)
