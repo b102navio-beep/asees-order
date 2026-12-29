@@ -39,13 +39,13 @@ def browser():
         b.close()
 
 
-def all_in_stock(ctx):
-    """Which jars are sold out changes from week to week, so the other tests run with everything in stock."""
+def set_sold_out(ctx, names):
+    """Which jars are sold out changes from week to week, so each test sets its own list instead of using the live one."""
     def page(route):
         if route.request.resource_type != "document":
             return route.fallback()
         body = (ROOT / "index.html").read_text() if URL.startswith("file:") else route.fetch().text()
-        body = re.sub(r"const SOLD_OUT = \[.*?\];", "const SOLD_OUT = [];", body)
+        body = re.sub(r"const SOLD_OUT = \[.*?\];", "const SOLD_OUT = " + json.dumps(names) + ";", body)
         route.fulfill(status=200, content_type="text/html; charset=utf-8", body=body)
     ctx.route(re.compile("^" + re.escape(URL) + r"/?(\?.*)?$"), page)
 
@@ -53,7 +53,7 @@ def all_in_stock(ctx):
 class Form:
     """Page object for the order form, with the order log and WhatsApp stubbed."""
 
-    def __init__(self, browser, device, log_status=200, query="", sold_out=False):
+    def __init__(self, browser, device, log_status=200, query="", sold_out=()):
         self.ctx = browser.new_context(**DEVICES[device])
         self.page = self.ctx.new_page()
         self.mobile = DEVICES[device].get("has_touch", False)
@@ -72,8 +72,7 @@ class Form:
                 route.fulfill(status=log_status, body="ok")
 
         self.page.route("**/macros/**", log)
-        if not sold_out:
-            all_in_stock(self.ctx)
+        set_sold_out(self.ctx, list(sold_out))
         self.ctx.route("https://wa.me/**", lambda r: (self.whatsapp.append(r.request.url), r.fulfill(status=200, body="wa")))
         self.page.goto(URL + query)
         self.page.wait_for_load_state("networkidle")
@@ -1058,8 +1057,8 @@ def test_local_delivery_address_is_complete_for_shopify(form, typed, zip_, want)
 
 @pytest.mark.parametrize("device", list(DEVICES))
 def test_sold_out_jars_are_shown_but_cannot_be_added(browser, device):
-    f = Form(browser, device, sold_out=True); p = f.page
-    names = re.findall(r'"([^"]+)"', re.search(r"const SOLD_OUT = \[(.*?)\];", p.content()).group(1))
+    names = ["Nimbu Mirch", "Sardi ka Magic"]
+    f = Form(browser, device, sold_out=names); p = f.page
     assert p.locator(".item").count() == 5
     for card in p.locator(".item").all():
         out = card.locator("h3").inner_text() in names

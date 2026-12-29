@@ -234,7 +234,7 @@ const ITEMS = [
  {n:"Butter Tomato",d:"Tomato and butter sauce. Contains milk",i:"butter.jpg",b:["Tomato, ginger and garlic with organic butter","Extra virgin olive oil, a little cane sugar"],p:{"6 oz (set of 2)":16.99,"12 oz":15.99}}
 ];
 // Jars that are sold out: still shown, but nobody can add them. Take a name out of this list when it is back in stock.
-const SOLD_OUT = ["Nimbu Mirch","Sardi ka Magic"];
+const SOLD_OUT = [];
 const soldOut = i => SOLD_OUT.includes(ITEMS[i].n);
 // A size sold as "(set of 2)" is one line and one price, but two jars. Keep names, prices and sets in step with SHOPIFY_ITEMS in ShopifySync.gs.
 const jarsIn = s => Number((s.match(/set of (\d+)/)||[0,1])[1]);
@@ -640,7 +640,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-2</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-3</p>
 <script src="track.js"></script>
 </body>
 </html>
