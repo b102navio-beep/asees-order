@@ -3,7 +3,7 @@
 QR codes on the labels hold https://aseesfoodsllc.com/b/NM, /b/HM and /b/SKM.
 The Shopify store redirects those paths here (order.aseesfoodsllc.com/b/<code>/).
 Run: python3 b/build.py   (from the repo root)
-Ingredients must match labels/source/build.py in the project files.
+Oil: mustard for the jars in stock now (Dec 29, 2026). The next batch has olive oil: change it back then.
 """
 import html, os
 
@@ -12,23 +12,23 @@ STORAGE = 'Keep refrigerated at 40°F or below.'
 KITCHEN = 'Made in a shared kitchen that also handles milk, wheat, soy, eggs, peanuts, tree nuts and sesame.'
 
 JARS = [
-    dict(code='NM', lot='NM', name='Nimbu Mirch', eng='Lemon chilli pickle in olive oil', img='b/img/nimbu-front.jpg',
+    dict(code='NM', lot='NM', name='Nimbu Mirch', eng='Lemon chilli pickle in mustard oil', img='b/img/nimbu-front.jpg',
          net='8 oz (227 g)', sku='ASEES-NM-08',
-         ing='Organic lemon, green chilli, organic olive oil, mustard seeds, organic spices.',
+         ing='Organic lemon, green chilli, organic mustard oil, mustard seeds, organic spices.',
          story=['Nimbu mirch, lemon and green chilli, is the pickle that sits on the table at every meal in so many Indian homes. Sharp, sour and hot, it wakes up a plain plate of dal and rice.',
-                'Ours is made in small batches with organic lemon, fresh green chilli, mustard seeds and our own spice mix, set in organic olive oil instead of the usual mustard oil.'],
+                'Ours is made in small batches with organic lemon, fresh green chilli, mustard seeds and our own spice mix, set in organic mustard oil.'],
          enjoy=['With dal, rice and a spoon of ghee', 'Alongside parathas, poori or thepla', 'Chopped into a sandwich, wrap or egg bhurji']),
-    dict(code='HM', lot='HM', name='Hari Mirch', eng='Green chilli pickle in olive oil', img='b/img/hari-front.jpg',
+    dict(code='HM', lot='HM', name='Hari Mirch', eng='Green chilli pickle in mustard oil', img='b/img/hari-front.jpg',
          net='8 oz (227 g)', sku='ASEES-HM-08',
-         ing='Green chilli, organic olive oil, organic lemon, mustard seeds, organic spices.',
+         ing='Green chilli, organic mustard oil, organic lemon, mustard seeds, organic spices.',
          story=['Hari mirch is green chilli pickle at its simplest: fresh chillies, spice, oil and a squeeze of lemon.',
-                'Ours is made in small batches with organic olive oil, organic lemon and mustard seeds. It is hot and tangy, the bite that a home-cooked thali is missing without it.'],
+                'Ours is made in small batches with organic mustard oil, organic lemon and mustard seeds. It is hot and tangy, the bite that a home-cooked thali is missing without it.'],
          enjoy=['With khichdi, dal-chawal or curd rice', 'Next to aloo paratha and a bowl of dahi', 'Sliced over chaat, eggs or a cheese toastie']),
     dict(code='SKM', lot='SK', name='Sardi ka Magic', eng='Cauliflower, turnip and carrot pickle', img='b/img/sardi-front.jpg',
          net='12 oz (340 g)', sku='ASEES-SKM-12',
-         ing='Organic carrot, organic turnip, organic cauliflower, organic olive oil, organic onion, organic garlic, organic ginger, organic jaggery, organic apple cider vinegar, mustard seeds, organic spices.',
+         ing='Organic carrot, organic turnip, organic cauliflower, organic mustard oil, organic onion, organic garlic, organic ginger, organic jaggery, organic apple cider vinegar, mustard seeds, organic spices.',
          story=['Sardi ka Magic is the winter pickle of North India: gobhi, shalgam and gajar (cauliflower, turnip and carrot), made when the cold months bring the best vegetables.',
-                'Ours brings the organic vegetables together with onion, garlic, ginger, mustard seeds and spices in organic olive oil, with organic jaggery and apple cider vinegar for the sweet and sour balance this pickle is known for.'],
+                'Ours brings the organic vegetables together with onion, garlic, ginger, mustard seeds and spices in organic mustard oil, with organic jaggery and apple cider vinegar for the sweet and sour balance this pickle is known for.'],
          enjoy=['With makki di roti, parathas or puri', 'Beside rajma-chawal or chole', 'On a cheese board or in a grain bowl']),
 ]
 
