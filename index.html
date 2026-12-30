@@ -107,7 +107,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .pbtn.red{background:var(--chi)}
 #chgCancel{display:block;margin:14px auto 0;border:0;background:none;color:var(--chi);font-weight:600;text-decoration:underline}
 .chg .story,.chg .trust,.chg #meNote,.chg #meBox>.row,.chg #zelleWhy,.chg #znBox,.chg #pay,.chg #payLabel,.chg #nt,.chg [for=nt],.chg #after,
-.chgwait main>section:not(#chgTop):not(#chgAsk),.chgwait .total,.chgwait #chgCancel,.chgdone main>section:not(#done),.chgdone .total,.chgdone #chgCancel{display:none!important}
+.chgwait main>section:not(#chgTop):not(#chgAsk),.chgwait .total,.chgwait #chgCancel,.chgwait #chgSentBox,.chgdone main>section:not(#done),.chgdone .total,.chgdone #chgCancel,.chgdone #chgSentBox{display:none!important}
 </style>
 <main class="wrap">
 <section id="chgTop" hidden><h2 id="chgHead" tabindex="-1">Change your order</h2><p id="chgMsg" role="status">Opening your order...</p><div id="chgBtns"></div></section>
@@ -296,7 +296,7 @@ const CARD_NOTE = `Fastest: Apple Pay, Google Pay, Shop Pay, PayPal or card, wit
 // "Change or cancel my order": every order gets a private link, #change=<order #>.<key>, that opens this page with the order in it.
 // false = customers don't see it; opening the page with ?changetest=1 shows it for testing. Needs OrderChange.gs in the order sheet's script.
 // The part after # never leaves the phone except in the request to our own script.
-const CHANGE_ON = false;
+const CHANGE_ON = true;
 const CHANGES = CHANGE_ON || new URLSearchParams(location.search).get("changetest")==="1";
 const LINK = CHANGES ? (location.hash.match(/^#change=([A-Z0-9-]{3,18})\.([a-z0-9]{16,40})$/i)||[]).slice(1) : [];
 let edit = null; // the order being changed, as the script sent it
@@ -805,7 +805,7 @@ if(CHANGING) changeOpen(); else cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-3</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-4</p>
 <script src="track.js"></script>
 </body>
 </html>
