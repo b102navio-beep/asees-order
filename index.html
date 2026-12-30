@@ -98,7 +98,19 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .safe svg{flex:none;width:26px;height:26px;fill:none;stroke:var(--grn);stroke-width:1.8;stroke-linejoin:round}
 .safe a{color:inherit}
 </style>
+<style>
+/* "Change or cancel my order": the same page, without what a placed order doesn't need. */
+#chgTop{border:2px solid var(--tur);border-radius:14px;padding:14px 16px}
+#chgTop p{margin:6px 0 0}
+.tick{display:flex;gap:10px;align-items:center;margin:0;font-size:15px}
+.tick input{flex:none;width:22px;height:22px;accent-color:var(--grn)}
+.pbtn.red{background:var(--chi)}
+#chgCancel{display:block;margin:14px auto 0;border:0;background:none;color:var(--chi);font-weight:600;text-decoration:underline}
+.chg .story,.chg .trust,.chg #meNote,.chg #meBox>.row,.chg #zelleWhy,.chg #znBox,.chg #pay,.chg #payLabel,.chg #nt,.chg [for=nt],.chg #after,
+.chgwait main>section:not(#chgTop):not(#chgAsk),.chgwait .total,.chgwait #chgCancel,.chgdone main>section:not(#done),.chgdone .total,.chgdone #chgCancel{display:none!important}
+</style>
 <main class="wrap">
+<section id="chgTop" hidden><h2 id="chgHead" tabindex="-1">Change your order</h2><p id="chgMsg" role="status">Opening your order...</p><div id="chgBtns"></div></section>
 <section>
 <h2>Pickles and sauces</h2>
 <div id="menu"></div>
@@ -163,14 +175,17 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <section id="sumBox" hidden>
 <h2>Your order</h2>
 <table class="sum" id="sum"></table>
-<div id="addBox" hidden><p style="margin:14px 0 0;font-weight:600">Add another jar? It goes in the same order, so you pay once.</p><div class="addons" id="addons"></div></div>
+<p id="chgDue" class="confirm" role="status" hidden></p>
+<div id="addBox" hidden><p id="addWhy" style="margin:14px 0 0;font-weight:600">Add another jar? It goes in the same order, so you pay once.</p><div class="addons" id="addons"></div></div>
 </section>
+<label class="tick confirm" id="chgSentBox" hidden><input type="checkbox" id="chgSent"><span id="chgSentTxt"></span></label>
 <p id="err" role="alert"></p>
 <div class="total">
 <div><span id="totName">Total</span> <strong id="tot">$0</strong><b id="other" hidden></b><span id="cnt" role="status">No jars yet</span></div>
 <p id="err2" role="alert" style="flex-basis:100%;margin:0;font-weight:700;background:#fff;color:#7a150d;border-radius:8px;padding:6px 10px" hidden></p>
 <button class="btn" id="go" type="button">Send order on WhatsApp</button>
 </div>
+<button id="chgCancel" type="button" hidden>Cancel this order</button>
 
 <style>
 #done{margin-top:26px;border:2px solid var(--tur);border-radius:14px;padding:18px}
@@ -216,6 +231,11 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p class="note" id="waNote"></p>
 <button class="pbtn alt" id="paid" type="button">I've sent the payment</button>
 <p id="paidMsg" role="status"></p>
+<div id="chgBox" class="ask" hidden>
+<p style="margin:0;font-weight:600">Need to change something?</p>
+<p class="note" style="margin:2px 0 0">You can change or cancel this order until your jars are packed. The link is also in your WhatsApp message.</p>
+<a class="pbtn alt" id="chgLink" href="#">Change or cancel my order</a>
+</div>
 <div id="survey" class="ask">
 <p style="margin-bottom:0;font-weight:600">One quick question: how did you hear about us?</p>
 <div class="addons" id="surveyBtns"></div>
@@ -272,7 +292,15 @@ const CARD_ON = true, CARD_PCT = 4;
 const CARD = "Credit or debit card"; // sent to the sheet's script, which looks for "card" in it; customers see CARD_LABEL
 const CARD_LABEL = "Apple Pay, Google Pay or card";
 const CARD_NOTE = `Fastest: Apple Pay, Google Pay, Shop Pay, PayPal or card, with the amount already filled in. These use the card price, ${CARD_PCT}% higher than Zelle prices to cover card processing. Pay by Zelle to avoid this.`;
-const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
+// "Change or cancel my order": every order gets a private link, #change=<order #>.<key>, that opens this page with the order in it.
+// false = customers don't see it; opening the page with ?changetest=1 shows it for testing. Needs OrderChange.gs in the order sheet's script.
+// The part after # never leaves the phone except in the request to our own script.
+const CHANGE_ON = false;
+const CHANGES = CHANGE_ON || new URLSearchParams(location.search).get("changetest")==="1";
+const LINK = CHANGES ? (location.hash.match(/^#change=([A-Z0-9-]{3,18})\.([a-z0-9]{16,40})$/i)||[]).slice(1) : [];
+let edit = null; // the order being changed, as the script sent it
+const CHANGING = LINK.length===2;
+const TAKES_CARD = !CHANGING && (CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1");
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
 const times = (v,n) => Math.round(v*n*100)/100; // the price of n of them, to the cent
@@ -284,9 +312,10 @@ const q = {};
 const $ = id => document.getElementById(id);
 const oidOf = (i,s) => "o"+i+s.replace(/\W/g,"");
 
-$("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><div class="pic" style="background-image:url('${it.i}?v=${LABELS}')"></div><div><h3>${it.n}</h3><small>${it.d}</small><button type="button" class="more" aria-expanded="false" aria-controls="about${i}" aria-label="About ${it.n}">About this jar</button></div><div class="about" id="about${i}" hidden><img src="${it.i}?v=${LABELS}" alt="${it.n} label" width="800" height="400" loading="lazy"><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="sizes">${
- Object.keys(it.p).map(s=>`<div class="sz"><span><b>${s}</b>${TAKES_CARD ? `$${money(it.p[s])} Zelle · $${money(cardPrice(it.p[s]))} card` : `$${money(it.p[s])}`}</span>${soldOut(i) ? `<b class="sold">Sold out for now</b>` : ""}<div class="qty"${soldOut(i) ? " hidden" : ""}><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">0</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
+const drawMenu = () => $("menu").innerHTML = ITEMS.map((it,i)=>`<div class="item"><div class="pic" style="background-image:url('${it.i}?v=${LABELS}')"></div><div><h3>${it.n}</h3><small>${it.d}</small><button type="button" class="more" aria-expanded="false" aria-controls="about${i}" aria-label="About ${it.n}">About this jar</button></div><div class="about" id="about${i}" hidden><img src="${it.i}?v=${LABELS}" alt="${it.n} label" width="800" height="400" loading="lazy"><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="sizes">${
+ Object.keys(it.p).map(s=>`<div class="sz"><span><b>${s}</b>${TAKES_CARD ? `$${money(it.p[s])} Zelle · $${money(cardPrice(it.p[s]))} card` : `$${money(it.p[s])}`}</span>${soldOut(i) ? `<b class="sold">Sold out for now</b>` : ""}<div class="qty"${soldOut(i) && !q[`${i}|${s}`] ? " hidden" : ""}><button type="button" data-k="${i}|${s}" data-d="-1" aria-label="Remove one ${it.n} ${s}">−</button><output id="${oidOf(i,s)}">${q[`${i}|${s}`]||0}</output><button type="button" data-k="${i}|${s}" data-d="1" aria-label="Add one ${it.n} ${s}">+</button></div></div>`).join("")
 }</div></div>`).join("");
+drawMenu();
 $("menu").addEventListener("click",e=>{
  const b = e.target.closest(".more"); if(!b) return;
  const box = $(b.getAttribute("aria-controls")); box.hidden = !box.hidden;
@@ -311,7 +340,7 @@ const shipReady = () => jarCount()>0 && !!stateNow() && !!zip5("sz");
 const validQuote = () => quote && quote.key===shipKey() && Date.now()-quote.at<QUOTE_LIFE ? quote : null;
 function askShip(){
  clearTimeout(shipTimer);
- if($("how").value!==SHIPPED || !shipReady() || validQuote() || asking===shipKey()) return;
+ if($("how").value!==SHIPPED || !shipReady() || validQuote() || keptShip() || asking===shipKey()) return;
  const key = asking = shipKey(); shipErr = ""; render();
  const stop = new AbortController(), t = setTimeout(()=>stop.abort(), 25000);
  // Only the jars, state and ZIP are sent for a price, never the name, phone or street.
@@ -328,9 +357,14 @@ function shipSoon(){
  // Leaving a field fires "change" with nothing new in it: keep the message on screen then.
  const k = $("how").value+shipKey(); if(k===lastKey) return; lastKey = k;
  shipErr = ""; clearTimeout(shipTimer); shipTimer = setTimeout(askShip, 600); render(); }
+// New delivery on an order paid by card: Shopify's 2.9% is in the price, its 30 cents were in the first one. Same sum as chgCard_ in OrderChange.gs.
+const changeCard = v => Math.round(v/0.971*100)/100;
+// A placed order keeps its shipping price while its jars and ZIP stay the same, or once the script has said what the new one costs.
+const keptShip = () => edit && $("how").value===SHIPPED && edit.kept && edit.kept.key===shipKey() ? {v:edit.kept.ship, t:"Shipping"} : null;
 // What getting the jars to the customer adds: {v: dollars, t: name on the order}, or null when free or not known yet.
 function charge(card = byCard()){
- const at = v => card ? cardPrice(v) : v, how = $("how").value, s = how===SHIPPED ? validQuote() : null;
+ const at = v => edit && edit.card ? changeCard(v) : card ? cardPrice(v) : v, how = $("how").value, s = how===SHIPPED ? validQuote() : null, kept = keptShip();
+ if(kept) return kept;
  if(how===LOCAL) return {v:at(LOCAL_FEE), t:LOCAL};
  return s ? {v:at(s.price), t:`Shipping (${s.service})`} : null;
 }
@@ -361,9 +395,10 @@ const whenText = how => how===SHIPPED ? `Estimated arrival: ${workday(PACK_DAYS+
 const howMessage = () => `${howCost()} ${whenText($("how").value)}`.trim();
 function howCost(){
  const how = $("how").value, s = validQuote();
- if(how===LOCAL) return `Local delivery is ${bothPrices(LOCAL_FEE)}, within 5 miles of Allendale, NJ.`;
+ if(how===LOCAL) return `Local delivery is ${edit ? "$"+money(charge().v) : bothPrices(LOCAL_FEE)}, within 5 miles of Allendale, NJ.`;
  if(how===DROP) return "Free drop-off for customers in New York and Connecticut.";
  if(how!==SHIPPED) return "Pickup is free.";
+ if(jarCount() && edit && charge()) return `Shipping: $${money(charge().v)}.`;
  if(jarCount() && s) return `Shipping: ${bothPrices(s.price)} by ${s.service}.`;
  return asking ? "Getting the shipping price..." : shipErr || "Add your jars and ZIP code to see the shipping price.";
 }
@@ -393,11 +428,13 @@ function render(){
  $("addBox").hidden = !L.length || !more.length;
  $("addons").innerHTML = more.map(x=>`<button type="button" data-k="${x.k}" data-d="1" aria-label="Add one ${x.t} for ${bothPrices(x.p)}">+ ${x.t} · ${bothPrices(x.p)}</button>`).join("");
  if(TAKES_CARD) showWays();
+ if(edit) changeTotals(L,tot,fee);
  return {L,tot,fee,jars};
 }
 ["menu","addons"].forEach(id=>$(id).addEventListener("click",e=>{
  const b = e.target.closest("button[data-k]"); if(!b) return;
- const k = b.dataset.k; q[k] = Math.max(0,(q[k]||0)+Number(b.dataset.d));
+ const k = b.dataset.k; if(soldOut(k.split("|")[0]) && b.dataset.d==="1") return;
+ q[k] = Math.max(0,(q[k]||0)+Number(b.dataset.d));
  const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = q[k];
  if(sent) setSent(false); // starting a new order
  clearErr();
@@ -432,7 +469,7 @@ const save = (store,k,v) => { try { v ? store().setItem(k, JSON.stringify(v)) : 
 const readMe = () => Object.fromEntries(ME.map(id=>[id,$(id).value]));
 function fillMe(me){ if(me.dz && (me.how===LOCAL || !me.sz)) me = {...me, sz:me.dz}; // saved before there was one ZIP field
  ME.forEach(id=>{ const v = me[id]; if(typeof v==="string" && (id!=="how" || [...$("how").options].some(o=>o.value===v))) $(id).value = v; }); }
-const me = saved(device,"asees_me");
+const me = CHANGING ? null : saved(device,"asees_me");
 if(me){ fillMe(me); $("meNote").hidden = false; }
 $("meClear").addEventListener("click",()=>{
  save(device,"asees_me",null); ME.forEach(id=>{ if(id!=="how") $(id).value = ""; });
@@ -457,8 +494,8 @@ function remember(k){ try { localStorage.setItem("asees_sent", JSON.stringify([{
 // Clear an old error as soon as the customer types, autofills, picks an option or adds a jar.
 function clearErr(){ dupOk = ""; $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
 ["input","change"].forEach(ev=>$("f").addEventListener(ev, clearErr));
-const goWord = () => byCard() ? "Continue" : "Send"; // the button's first word, for messages about it
-function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : byCard() ? "Continue to payment" : "Send order on WhatsApp"; }
+const goWord = () => CHANGING ? "Save" : byCard() ? "Continue" : "Send"; // the button's first word, for messages about it
+function setSent(v){ sent = v; $("go").textContent = CHANGING ? "Save my changes" : v ? "Open WhatsApp again" : byCard() ? "Continue to payment" : "Send order on WhatsApp"; }
 $("go").addEventListener("click",()=>sendOrder());
 function sendOrder(){
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
@@ -471,9 +508,9 @@ function sendOrder(){
  const ad = how===LOCAL && !card && typed[0] ? localAddress(typed[0], zip) : [...(card ? [] : typed), how===SHIPPED ? `${st} ${zip}` : zip].join(", ");
  // [message, where to jump] for the first thing that is missing
  const problem = () => {
-  if(!L.length) return ["Add at least one jar.", "menu"];
-  if(!card && !nm) return ["Enter your name.", "nm"];
-  if(!card && ph.replace(/\D/g,"").length<10) return ["Enter your WhatsApp number with area code.", "ph"];
+  if(!L.length) return [edit ? "Keep at least one jar, or cancel the order below." : "Add at least one jar.", "menu"];
+  if(!edit && !card && !nm) return ["Enter your name.", "nm"];
+  if(!edit && !card && ph.replace(/\D/g,"").length<10) return ["Enter your WhatsApp number with area code.", "ph"];
   if(how===LOCAL){
    if(!card && !$("ad").value.trim()) return ["Enter your delivery address.", "ad"];
    if(zip && !LOCAL_ZIPS.includes(zip)) return ["That ZIP code is more than 5 miles from Allendale. Choose shipping, pickup or the NY and CT drop-off.", "how"];
@@ -494,6 +531,7 @@ function sendOrder(){
  const bad = problem(), err = bad ? bad[0] : "";
  $("err").textContent = err; $("err2").textContent = err; $("err2").hidden = !err;
  if(bad){ const f = $(bad[1]); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
+ if(edit) return changeSave(L, tot, how, {street:how===LOCAL ? $("ad").value.trim() : how===SHIPPED ? $("sa").value.trim() : "", city:how===SHIPPED ? $("sc").value.trim() : "", state:how===SHIPPED ? st : "", zip});
  // Same customer, same jars, already sent from this phone in the last 24 hours (e.g. after a page reload):
  // ask once before logging a second order. A second tap on Send places it as a new order.
  const dupKey = (card ? "card "+zip : ph.replace(/\D/g,"").slice(-10))+"|"+L.map(l=>l.t).sort().join(";");
@@ -508,7 +546,7 @@ function sendOrder(){
  if(cardOpen && !byCard()) cardStop();
  oid = cardOpen ? cardOpen.oid : newId();
  const pay=$("pay").value, zn = pay==="Zelle" ? $("zn").value.trim() : "";
- const o = {oid, name:nm, phone:ph, items:L, jars, fee, tot, zelleName:zn, how, address:ad, pay, notes:nt};
+ const o = {oid, name:nm, phone:ph, items:L, jars, fee, tot, zelleName:zn, how, address:ad, pay, notes:nt, key:cardOpen ? cardOpen.key : newKey()};
  save(device,"asees_me",readMe());
  if(pay===CARD){ o.dupKey = dupKey; return cardStart(o, summary(L,jars,fee,tot)); }
  logOrder(o); showPay(o, summary(L,jars,fee,tot));
@@ -527,19 +565,22 @@ function emptyCart(){
  Object.keys(q).forEach(k=>{ const [i,s] = k.split("|"); $(oidOf(i,s)).textContent = 0; q[k] = 0; });
  render();
 }
+const newKey = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const changeUrl = o => `${location.protocol==="file:" ? location.href.split(/[?#]/)[0] : location.origin+location.pathname}${CHANGE_ON ? "" : "?changetest=1"}#change=${o.oid}.${o.key}`;
 function newId(){
  const d = new Date();
  return "AS-"+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
 }
 const WA_NOTE = "Your order is saved. If WhatsApp didn't open, tap the green button above and then tap Send in WhatsApp, or message us at +1 (551) 297-6601.";
 const post = body => fetch(LOG, {method:"POST", mode:"no-cors", keepalive:true, body:JSON.stringify(body)});
-const orderBody = o => ({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:""});
+const orderBody = o => ({oid:o.oid, name:o.name, phone:o.phone, items:o.items.map(l=>l.t).join("; "), jars:o.items.reduce((a,b)=>a+b.c,0), total:o.tot, due:money(o.tot), zelleName:o.zelleName, how:o.how, address:o.address, pay:o.pay, notes:o.notes, src:window.asees?asees.src:"", ...(CHANGES?{key:o.key}:{})});
 const logOrder = o => post(orderBody(o)).catch(()=>{});
 // Fills the pay box and the WhatsApp message for one order.
 function showPay(o, table){
  const fee = o.fee;
- const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, o.name?`Name: ${o.name}`:"", o.phone?`WhatsApp: ${o.phone}`:"", o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:`${o.how}, ZIP ${o.address}`, o.pay===CARD ? "PAID by card" : `Paying by: ${o.pay}`, o.pay===CARD ? "" : "PAYMENT PENDING: this order is confirmed once the Zelle payment is received.", o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
+ const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, o.name?`Name: ${o.name}`:"", o.phone?`WhatsApp: ${o.phone}`:"", o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:`${o.how}, ZIP ${o.address}`, o.pay===CARD ? "PAID by card" : `Paying by: ${o.pay}`, o.pay===CARD ? "" : "PAYMENT PENDING: this order is confirmed once the Zelle payment is received.", o.notes?`Notes: ${o.notes}`:"", CHANGES?`Change or cancel: ${changeUrl(o)}`:""].filter(Boolean).join("\n");
  dueStr = money(o.tot);
+ $("chgBox").hidden = !CHANGES; if(CHANGES) $("chgLink").href = changeUrl(o);
  $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
  $("ca").textContent = "Copy amount"; $("cz").textContent = "Copy "+ZELLE; $("ce").textContent = "Copy email"; $("zamt").textContent = "$"+dueStr;
  $("zelleBox").hidden = o.pay!=="Zelle";
@@ -560,7 +601,7 @@ function ask(body, ms = 45000){
 }
 function cardStart(o, table){
  // Only this page knows the key, so nobody else can look up or cancel the order.
- const key = cardOpen ? cardOpen.key : [...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+ const key = o.key;
  cardOpen = {oid:o.oid, key, o, table, q:{...q}, me:readMe()};
  cardShow(cardOpen); cardLink(cardOpen);
 }
@@ -632,6 +673,97 @@ function cardStop(){
 $("cardBack").addEventListener("click",()=>{ cardStop(); $("done").hidden = true; $("ways").scrollIntoView({behavior:"smooth",block:"center"}); });
 $("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").textContent = "Thank you! We'll message you on WhatsApp."; });
 
+// ---- change or cancel a placed order. The script decides every price, and whether the order can still be changed.
+const wa = text => `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
+const WA_BTN = t => `<a class="pbtn" style="background:#1f8f4e" target="_blank" rel="noopener" href="${wa(`About my order ${LINK[0]}: `)}">${t||"Message us on WhatsApp"}</a>`;
+const partOf = k => { const [i,s] = k.split("|"); return `${ITEMS[i].n} ${s}`.toLowerCase(); };
+const ALL = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>`${i}|${s}`));
+// The box at the top, with only it on the page (wait) or the form under it.
+function changeNote(head, msg, btns, wait = true){
+ $("chgHead").textContent = head; $("chgMsg").textContent = msg; $("chgBtns").innerHTML = btns||"";
+ $("chgTop").hidden = false; document.body.classList.toggle("chgwait", wait); if(wait) scrollTo(0,0);
+}
+const CLOSED = {
+ packed:["Your jars are packed","This order can't be changed here any more. Message us on WhatsApp and we'll help."],
+ cancelled:["This order is cancelled","You don't need to do anything. We'd love to cook for you again."],
+ ask:["Please message us","We'll change or cancel this order for you on WhatsApp."],
+ gone:["We can't find this order","If you ordered a moment ago, wait a minute and open the link again. Otherwise message us on WhatsApp."]};
+const NEW_BTN = `<a class="pbtn alt" href="./">Start a new order</a>`;
+const changeClosed = s => { const [h,m] = CLOSED[s]||CLOSED.ask; edit = null; changeNote(h, m, (s==="cancelled" ? NEW_BTN : "")+WA_BTN()); };
+function changeOpen(){
+ changeNote("Your order","Opening your order...");
+ ask({action:"orderGet", oid:LINK[0], key:LINK[1]}).then(d=>{
+  if(d.order && d.order.state==="open") changeFill(d.order); else if(d.order || d.state) changeClosed(d.order ? d.order.state : d.state); else throw 0;
+ }).catch(()=>{ changeNote("Your order","We couldn't open your order. Check your connection and try again.",`<button class="pbtn alt" type="button" id="chgRetry">Try again</button>`+WA_BTN()); $("chgRetry").onclick = changeOpen; });
+}
+function changeFill(o){
+ edit = null;
+ // Jars already ordered keep the price they were ordered at.
+ ALL.forEach(k=>{ const [i,s] = k.split("|"), p = o.prices[partOf(k)]; if(p) ITEMS[i].p[s] = p; q[k] = 0; });
+ o.items.forEach(it=>{ const k = ALL.find(k=>partOf(k)===it.key); if(k) q[k] = it.n; });
+ if(o.items.some(it=>!ALL.some(k=>partOf(k)===it.key)) || ![...$("how").options].some(x=>x.value===o.how)) return changeClosed("ask");
+ drawMenu();
+ $("how").value = o.how; $("sz").value = o.place.zip; $("ss").value = o.how===SHIPPED ? o.place.state : ""; ownState = false;
+ $("ad").value = o.how===LOCAL ? o.place.street : ""; $("sa").value = o.how===SHIPPED ? o.place.street : ""; $("sc").value = o.how===SHIPPED ? o.place.city : "";
+ edit = o; edit.start = {q:JSON.stringify(q), total:o.total}; edit.kept = {key:shipKey(), ship:o.ship};
+ $("chgSent").checked = o.sent; $("chgSentBox").hidden = o.paid || o.sent; $("chgSentTxt").textContent = `I have already sent $${money(o.total)} by Zelle for this order`;
+ $("addWhy").textContent = "Add another jar?"; $("chgCancel").hidden = false;
+ changeNote("Change your order", `Order ${o.oid}${o.name?`, ${o.name}`:""}. ${o.got ? `You have ${o.sent?"sent":"paid"} $${money(o.got)}. If the new total is higher you pay only the difference. If it's lower we refund you.` : "Not paid yet. Change what you like, then tap Save my changes."}`, "", false);
+ document.body.classList.remove("chgdone"); howChanged(); render();
+}
+// Money already received, or on its way, counts against the new total.
+const changeGot = () => edit.got || ($("chgSent").checked ? edit.start.total : 0);
+function changeTotals(L, tot, fee){
+ const got = changeGot(), due = Math.round((tot-got)*100)/100, box = $("chgDue"), ready = L.length && !($("how").value===SHIPPED && !fee);
+ $("totName").textContent = ready ? "New total" : "Before shipping"; if(!L.length) $("totName").textContent = "No jars";
+ const all = $("sum").querySelector(".all th"); if(all && ready) all.textContent = "New total";
+ box.hidden = !ready || (tot===edit.start.total && !got);
+ box.textContent = !got ? `It was $${money(edit.start.total)}.` : due>0 ? `You have paid $${money(got)}. Still to pay: $${money(due)}.` : due<0 ? `You have paid $${money(got)}. We refund you $${money(-due)}.` : `You have paid $${money(got)}. Nothing more to pay.`;
+}
+$("chgSent").addEventListener("change",()=>{ if(edit) render(); });
+function changeErr(m){ $("err").textContent = m; $("err2").textContent = m; $("err2").hidden = !m; }
+const FAILED = "We couldn't reach our order system. Please try again, or message us on WhatsApp.";
+let busy = false;
+function changeSend(body, done, stay){
+ if(busy) return; busy = true; $("go").disabled = $("chgCancel").disabled = true; $("go").textContent = "Saving...";
+ ask({oid:LINK[0], key:LINK[1], rev:edit.rev, sent:!edit.got && $("chgSent").checked, ...body}, 90000).then(d=>{
+  if(d.ok) return done(d.order);
+  if(d.state==="stale"){ changeFill(d.order); return changeErr("Your order was just updated, for example because your payment came in. Please check it and try again."); }
+  if(d.state==="price"){ edit.kept = {key:shipKey(), ship:d.ship}; render(); return changeErr(`The new total is $${money(d.total)}. Tap Save my changes again to accept it.`); }
+  if(d.state) return changeClosed(d.state);
+  stay(d.error||FAILED);
+ }).catch(()=>stay(FAILED)).finally(()=>{ busy = false; $("go").disabled = $("chgCancel").disabled = false; setSent(false); });
+}
+function changeSave(L, tot, how, place){
+ if(tot===edit.start.total && JSON.stringify(q)===edit.start.q && how===edit.how && ["street","city","state","zip"].every(k=>place[k]===(how===SHIPPED || k==="zip" || (how===LOCAL && k==="street") ? edit.place[k] : ""))) return changeErr("Nothing has changed yet.");
+ changeSend({action:"orderChange", items:L.map(l=>l.t).join("; "), how, place, total:tot}, o=>changeDone(o, L), changeErr);
+}
+function changeDone(o, L){
+ const jars = Math.round(L.reduce((a,b)=>a+b.v,0)*100)/100, due = o.due, pay = due>0;
+ $("dsum").innerHTML = summary(L, jars, charge(), o.total); $("dsum").querySelector(".all th").textContent = o.got ? "New total" : "Total to pay";
+ $("dhead").textContent = "Your order is changed"; $("oid").textContent = o.oid; $("oidNote").textContent = "It keeps the same number.";
+ dueStr = money(Math.max(0,due)); $("dtot").textContent = pay ? "$"+dueStr : ""; $("dtot").hidden = !pay;
+ $("zelleBox").hidden = !pay || o.card; $("zamt").textContent = "$"+dueStr;
+ $("ca").textContent = "Copy amount"; $("cz").textContent = "Copy "+ZELLE; $("ce").textContent = "Copy email";
+ $("cardPay").hidden = !(pay && o.card); $("cardNote").textContent = ""; $("cardBack").hidden = true;
+ $("clink").hidden = !o.pay; if(o.pay && /^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(o.pay)) $("clink").href = o.pay; else $("clink").hidden = true;
+ $("clink").textContent = `Pay $${dueStr} now`; $("cardMsg").textContent = pay && o.card && $("clink").hidden ? "We'll send you a payment link on WhatsApp." : "";
+ $("cardOk").hidden = false;
+ $("cardOk").textContent = pay ? (o.got ? `You have already ${o.sent?"sent":"paid"} $${money(o.got)}. Please pay the other $${dueStr}.` : `Please pay the new total, $${dueStr}.`) : due<0 ? `We'll refund you $${money(-due)} ${o.card?"to your card":"by Zelle"}. You don't need to do anything.` : "Your payment covers it. Nothing more to pay.";
+ $("zelleBox").querySelector(".confirm").hidden = true;
+ edit = null; $("done").hidden = false; document.body.classList.add("chgdone"); $("dhead").focus({preventScroll:true}); scrollTo(0,0);
+}
+$("chgCancel").addEventListener("click",()=>{
+ const got = changeGot(), o = edit;
+ changeNote("Cancel this order?", got ? `Your payment of $${money(got)} is refunded ${o.card?"to your card":"by Zelle"}. This can't be undone.` : "You haven't paid, so there is nothing to refund. This can't be undone.",
+  `<button class="pbtn red" type="button" id="chgYes">Yes, cancel my order</button><button class="pbtn alt" type="button" id="chgNo">Keep my order</button><p id="chgFail" role="alert" style="color:var(--chi);font-weight:600"></p>`+(got ? "" : `<p class="note">Already sent the money by Zelle? Tap Keep my order, tick "I have already sent", then cancel.</p>`));
+ $("chgNo").onclick = ()=>changeFill(o);
+ $("chgYes").onclick = ()=>{ $("chgYes").disabled = true; $("chgYes").textContent = "Cancelling..."; $("chgFail").textContent = "";
+  changeSend({action:"orderCancel"}, r=>{ edit = null; changeNote("Your order is cancelled", r.got ? `We'll refund you $${money(r.got)} ${o.card?"to your card":"by Zelle"}.` : "You don't owe anything, so please don't send a payment.", NEW_BTN+WA_BTN()); },
+   m=>{ $("chgYes").disabled = false; $("chgYes").textContent = "Yes, cancel my order"; $("chgFail").textContent = m; }); };
+});
+if(CHANGES) addEventListener("hashchange",()=>location.reload()); // the link opened from this same page
+
 // ---- thank-you question, one tap, one answer an order
 $("surveyBtns").innerHTML = HEARD.map(h=>`<button type="button">${h}</button>`).join("");
 $("surveyBtns").addEventListener("click",e=>{
@@ -643,11 +775,13 @@ async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textConten
 $("cz").addEventListener("click",e=>copy(ZELLE,e.currentTarget));
 $("ce").addEventListener("click",e=>copy("orders@aseesfoodsllc.com",e.currentTarget));
 $("ca").addEventListener("click",e=>copy(dueStr,e.currentTarget));
-render(); cardReturn();
+if(CHANGING){ document.body.classList.add("chg"); $("band").textContent = "Change or cancel your order."; }
+render();
+if(CHANGING) changeOpen(); else cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-1</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-2</p>
 <script src="track.js"></script>
 </body>
 </html>
