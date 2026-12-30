@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from test_order_form import BT_12, DEVICES, HARI, NIMBU, OG_12, SARDI, URL, Form, browser, set_sold_out  # noqa: F401
+from test_order_form import DEVICES, HARI, NIMBU, SARDI, URL, Form
 
 OID, KEY = "AS-1229-ABCD", "0123456789abcdef01234567"
 NAMES = {"nimbu mirch 8 oz": 12.99, "sardi ka magic 12 oz": 18.99, "hari mirch 8 oz": 12.99, "og masala 6 oz (set of 2)": 16.99,
@@ -156,6 +156,21 @@ def test_kept_shipping_price_until_the_boxes_or_zip_change(opened):
     assert not any(a["action"] != "orderGet" for a in c.asked)
     c.page.fill("#sa", "2 Test St"); c.send()
     assert c.last()["place"]["street"] == "2 Test St" and c.last()["total"] == 37.48
+
+
+@pytest.mark.parametrize("card,ship", [(False, 7), (True, 7.32)])
+def test_kept_local_delivery_price(opened, card, ship):
+    place = dict(street="5 Test Lane, Ridgewood", city="Ridgewood", state="NJ", zip="07450")
+    c = opened(ok(how="Local delivery", place=place, ship=ship, total=25.98 + ship, card=card, paid=card, got=25.98 + ship if card else 0))
+    assert c.bar()[0] == f"${25.98 + ship:.2f}"
+    c.page.select_option("#how", "Pickup"); assert c.bar()[0] == "$25.98"
+    c.page.select_option("#how", "Local delivery"); assert c.bar()[0] == f"${25.98 + ship:.2f}"
+
+
+def test_new_delivery_on_a_card_order_covers_the_card_fee(opened):
+    c = opened(ok(card=True, paid=True, got=25.98))
+    c.page.select_option("#how", "Local delivery")
+    assert c.bar()[0] == "$33.19"
 
 
 def test_a_different_price_is_shown_before_it_is_accepted(opened):

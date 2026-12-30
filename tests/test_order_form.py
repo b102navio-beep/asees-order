@@ -14,7 +14,7 @@ import re
 from urllib.parse import unquote
 
 import pytest
-from playwright.sync_api import Error as PlaywrightError, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = os.environ.get("ASEES_URL") or (ROOT / "index.html").as_uri()
@@ -29,14 +29,6 @@ DEVICES = {
 NIMBU, SARDI, HARI = "0|8 oz", "1|12 oz", "2|8 oz"
 OG_SET, OG_12 = "3|6 oz (set of 2)", "3|12 oz"
 BT_SET, BT_12 = "4|6 oz (set of 2)", "4|12 oz"
-
-
-@pytest.fixture(scope="session")
-def browser():
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def set_sold_out(ctx, names):
@@ -128,8 +120,8 @@ def test_page_loads_with_menu_prices_images(form):
     p = form.page
     assert p.locator(".item").count() == 5
     txt = p.inner_text("#menu")
-    for want in ("Nimbu Mirch", "8 oz\n$12.99 Zelle · $13.51 card", "Sardi ka Magic", "12 oz\n$18.99 Zelle · $19.75 card", "Hari Mirch",
-                 "OG Masala", "6 oz (set of 2)\n$16.99 Zelle · $17.67 card", "12 oz\n$15.99 Zelle · $16.63 card", "Butter Tomato", "Contains milk"):
+    for want in ("Nimbu Mirch", "8 oz\n$12.99 Zelle · $13.69 card", "Sardi ka Magic", "12 oz\n$18.99 Zelle · $19.87 card", "Hari Mirch",
+                 "OG Masala", "6 oz (set of 2)\n$16.99 Zelle · $17.81 card", "12 oz\n$15.99 Zelle · $16.78 card", "Butter Tomato", "Contains milk"):
         assert want in txt
     assert "10 oz" not in txt and "6 oz\n" not in txt, "6 oz is sold only as a set of two"
     p.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')")
@@ -696,7 +688,7 @@ def test_shipping_date_skips_weekends_and_holidays(browser):
     f.add(NIMBU); f.ship_to()
     # Working days from Wed Dec 30: Dec 31, Jan 4, 5 (packed), 6, 7 (first), 8, 11, 12 (last)
     msg = f.page.inner_text("#howMsg")
-    assert msg == "Shipping: $10.83 (card $11.26) by USPS Ground Advantage. Estimated arrival: Thu, Jan 7 to Tue, Jan 12."
+    assert msg == "Shipping: $10.83 (card $11.30) by USPS Ground Advantage. Estimated arrival: Thu, Jan 7 to Tue, Jan 12."
     f.close()
 
 
@@ -804,7 +796,7 @@ def test_customers_can_choose_card_and_zelle_is_first(form):
     form.add(HARI)
     p.check('input[name="way"][value="Credit or debit card"]')
     assert "Apple Pay, Google Pay or card" in p.inner_text("#ways")
-    assert form.bar()[0] == "$13.51" and p.inner_text("#go") == "Continue to payment"
+    assert form.bar()[0] == "$13.69" and p.inner_text("#go") == "Continue to payment"
 
 
 def card_form(ship, reply, state="open", filled=True):
@@ -830,7 +822,7 @@ def card_form(ship, reply, state="open", filled=True):
         return f
     p.fill("#nm", "Test Customer"); p.fill("#ph", "(914) 555-0100")
     p.fill("#sa", "1 Main St"); p.fill("#sc", "Rye"); p.select_option("#ss", "NY"); p.fill("#sz", "10580")
-    p.wait_for_function("document.querySelector('#other').textContent.includes('58.03')")
+    p.wait_for_function("document.querySelector('#other').textContent.includes('57.78')")
     return f
 
 
@@ -854,18 +846,18 @@ def orders(f):
 
 def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship):
     f = card_form(ship, PAY_PAGE)
-    assert "$12.99 Zelle" in f.page.inner_text("#menu") and "$13.51 card" in f.page.inner_text("#menu")
+    assert "$12.99 Zelle" in f.page.inner_text("#menu") and "$13.69 card" in f.page.inner_text("#menu")
     ways = f.page.inner_text("#ways")
-    assert "$55.80" in ways and "$58.03" in ways
-    assert "4% higher" in f.page.inner_text("#cardWhy")
-    assert "Costs $2.23 more" in ways and f.page.inner_text("#other") == "By card: $58.03"
+    assert "$55.80" in ways and "$57.78" in ways
+    assert "higher than Zelle prices" in f.page.inner_text("#cardWhy")
+    assert "Costs $1.98 more" in ways and f.page.inner_text("#other") == "By card: $57.78"
     f.page.check("#ways input[value^=Credit]")
-    assert "58.03" in f.page.inner_text("#tot") and "55.80" in f.page.inner_text("#other")
-    assert "$2.23 more than paying by Zelle" in f.page.inner_text("#sum")
+    assert "57.78" in f.page.inner_text("#tot") and "55.80" in f.page.inner_text("#other")
+    assert "$1.98 more than paying by Zelle" in f.page.inner_text("#sum")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
     pay_page(f); come_back(f)
-    assert f.page.inner_text("#clink") == "Pay $58.03 now"
-    assert "4% higher than Zelle prices" in f.page.inner_text("#cardNote")
+    assert f.page.inner_text("#clink") == "Pay $57.78 now"
+    assert "higher than Zelle prices" in f.page.inner_text("#cardNote")
 
 
 def test_card_order_is_placed_only_after_it_is_paid(ship):
@@ -876,19 +868,19 @@ def test_card_order_is_placed_only_after_it_is_paid(ship):
     pay_page(f)
     assert not orders(f) and not f.whatsapp
     come_back(f); p.wait_for_timeout(500)
-    assert f.card[0]["action"] == "cardOrder" and f.card[0]["total"] == 58.03 and len(f.card[0]["key"]) == 24
+    assert f.card[0]["action"] == "cardOrder" and f.card[0]["total"] == 57.78 and len(f.card[0]["key"]) == 24
     assert any(d["action"] == "cardStatus" for d in f.card)
     # not paid: no order, no WhatsApp message, and the jars are still in the cart
     assert not f.whatsapp and not orders(f) and not p.is_visible("#walink") and not p.is_visible("#survey")
     assert "only once your card payment goes through" in p.inner_text("#done")
-    p.wait_for_function("document.querySelector('#tot').textContent === '$58.03'")  # the shipping price is asked again
+    p.wait_for_function("document.querySelector('#tot').textContent === '$57.78'")  # the shipping price is asked again
     f.state = "paid"
     p.wait_for_selector("#walink", state="visible", timeout=9000)
     assert "Paid" in p.inner_text("#dhead") and "confirmed" in p.inner_text("#cardOk")
     assert not p.is_visible("#cardPay") and not p.is_visible("#paid") and p.is_visible("#survey") and p.inner_text("#tot") == "$0"
     f.tap("#walink")
     p.wait_for_timeout(300)
-    assert "PAID by card" in f.wa_message() and "$58.03" in f.wa_message() and "PENDING" not in f.wa_message()
+    assert "PAID by card" in f.wa_message() and "$57.78" in f.wa_message() and "PENDING" not in f.wa_message()
     assert not orders(f)  # the order sheet saves it itself
 
 
@@ -921,7 +913,7 @@ def test_paid_card_order_is_confirmed_on_return(ship):
     p.check("#ways input[value^=Credit]")
     pay_page(f); f.state = "paid"; come_back(f)
     p.wait_for_selector("#cardOk", state="visible")
-    assert "$58.03" in p.inner_text("#cardOk") and p.inner_text("#tot") == "$0" and not orders(f)
+    assert "$57.78" in p.inner_text("#cardOk") and p.inner_text("#tot") == "$0" and not orders(f)
     p.reload(); assert not p.is_visible("#done"), "a finished order doesn't come back"
 
 
@@ -956,8 +948,8 @@ def card_only(ship, how, zip_):
     return f
 
 
-@pytest.mark.parametrize("how,zip_,address,total", [("Ship to me", "10580", "NY 10580", 58.03), ("Local delivery", "07450", "07450", 54.05),
-                                                    ("Pickup", "07401", "07401", 46.77), ("Drop-off (NY and CT)", "10001", "10001", 46.77)])
+@pytest.mark.parametrize("how,zip_,address,total", [("Ship to me", "10580", "NY 10580", 57.78), ("Local delivery", "07450", "07450", 53.83),
+                                                    ("Pickup", "07401", "07401", 46.62), ("Drop-off (NY and CT)", "10001", "10001", 46.62)])
 def test_card_customer_types_only_a_zip(ship, how, zip_, address, total):
     f = card_only(ship, how, zip_)
     pay_page(f)
