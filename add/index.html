@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ASEES team">
+<meta name="theme-color" content="#1f5b3a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>ASEES team</title>
+<style>
+body{margin:0;background:#fbf6ec;color:#2b241c;font:17px/1.4 system-ui,sans-serif}
+*{box-sizing:border-box}
+#lock{max-width:360px;margin:16vh auto;padding:0 20px}#lock[hidden]{display:none}
+#lock input,#lock button{width:100%;font:inherit;min-height:54px;border-radius:12px;padding:0 14px;margin-top:12px}
+#lock input{border:1px solid #b9ae9c;background:#fff}#lock button{border:0;background:#1f5b3a;color:#fff;font-weight:700}
+#lmsg{color:#a11d12;font-weight:600;min-height:1.4em}
+</style>
+</head>
+<body>
+<!-- The page itself is encrypted in page.json. The code is not in this repository. -->
+<form id="lock" hidden>
+<h1>ASEES team</h1>
+<label for="code">Enter your code. This phone will remember it.</label>
+<input id="code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<button id="open">Open</button>
+<p id="lmsg" role="alert"></p>
+<p><a href="https://order.aseesfoodsllc.com/">Looking for our order form?</a></p>
+</form>
+<script>
+(async()=>{
+const $ = id => document.getElementById(id), KEY = "asees_team_key";
+const bytes = s => Uint8Array.from(atob(s),c=>c.charCodeAt(0)), text = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+const get = () => { try { return localStorage.getItem(KEY); } catch(e){ return null; } };
+const set = v => { try { v ? localStorage.setItem(KEY,v) : localStorage.removeItem(KEY); } catch(e){} };
+let box = null;
+const load = async() => box || (box = await (await fetch("page.json",{cache:"no-cache"})).json());
+async function open(raw){
+ const k = await crypto.subtle.importKey("raw",bytes(raw),"AES-GCM",false,["decrypt"]);
+ const d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(box.iv)},k,bytes(box.data))));
+ set(raw);
+ document.querySelector("style").textContent = d.css; document.body.innerHTML = d.html; document.title = "Add an order";
+ const s = document.createElement("script"); s.textContent = d.js; document.body.append(s);
+}
+const saved = get();
+if(saved){
+ try { await load(); } catch(e){ $("lock").hidden = false; $("lmsg").textContent = "No connection. Close this and open it again."; return; }
+ try { return await open(saved); } catch(e){ set(null); } // the code was changed
+}
+$("lock").hidden = false;
+$("lock").addEventListener("submit",async e=>{
+ e.preventDefault(); $("open").disabled = true; $("lmsg").textContent = "";
+ try { await load(); } catch(x){ $("lmsg").textContent = "No connection. Try again."; $("open").disabled = false; return; }
+ try {
+  const c = $("code").value.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const p = await crypto.subtle.importKey("raw",new TextEncoder().encode(c),"PBKDF2",false,["deriveBits"]);
+  await open(text(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:bytes(box.salt),iterations:box.rounds},p,256)));
+ } catch(x){ if($("lmsg")){ $("lmsg").textContent = "That code isn't right."; $("open").disabled = false; } }
+});
+})();
+</script>
+</body>
+</html>
