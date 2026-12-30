@@ -101,6 +101,7 @@ def test_unpaid_order_changes_and_shows_the_new_amount(opened):
     assert c.last() == {"oid": OID, "key": KEY, "rev": "r1", "sent": False, "action": "orderChange", "how": "Pickup", "total": 31.98,
                         "items": "1 x Nimbu Mirch 8 oz; 1 x Sardi ka Magic 12 oz", "place": {"street": "", "city": "", "state": "", "zip": "07401"}}
     assert c.text("#dhead") == "Your order is changed" and c.text("#zamt") == "$31.98" and c.seen("#zelleBox")
+    assert not c.seen("#chgSentBox")  # the tick belongs to the form, not to the result
     assert not c.seen("#go") and not c.seen("#chgCancel") and not c.seen("#survey") and c.whatsapp == []
 
 
