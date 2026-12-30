@@ -135,7 +135,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 </div>
 <p id="zelleWhy" class="confirm">Your order is confirmed once we receive your Zelle payment. After you tap Send, we'll show the exact amount and how to pay.</p>
 <div id="cardBox" hidden>
-<p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Card payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>Next, Shopify asks for your name, phone, email, address and card. Please add your phone number so we can reach you about your order. We never see your card number.</span></p>
+<p class="safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Payment secured by <a href="https://www.shopify.com" target="_blank" rel="noopener">Shopify</a></b><br>On the next page, tap Apple Pay, Google Pay, Shop Pay or PayPal if your phone shows it, and your saved details are used. Or type your name, phone, email, address and card there. We never see your card number.</span></p>
 </div>
 <div id="znBox" hidden><label for="zn">Name on Zelle, if different</label><input id="zn" autocomplete="off"></div>
 <label for="nt">Notes (optional)</label>
@@ -178,7 +178,10 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .ask{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 .pbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:10px;background:#008cff;color:#fff;font-weight:600;text-decoration:none;margin:8px 8px 0 0;border:0}
 .pbtn.alt{background:var(--grn)}
-.big{font-size:22px;font-weight:600;letter-spacing:.02em}
+.zsteps{margin:12px 0;padding-left:22px}
+.zsteps li{margin:0 0 14px}
+.zsteps .pbtn{display:flex;margin:8px 0 0}
+#zelleBox summary{min-height:44px;padding:10px 0;cursor:pointer;font-weight:600;color:var(--grn)}
 .due{font:italic 700 44px Fraunces,Georgia,serif;color:var(--chi);margin:4px 0 8px}
 </style>
 <section id="done" hidden>
@@ -188,14 +191,16 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <p>Order <b id="oid"></b>. <span id="oidNote"></span></p>
 <div id="zelleBox" hidden>
 <p class="confirm">Payment pending: your order is confirmed once we receive your Zelle payment.</p>
-<a class="pbtn" id="zlink" href="https://enroll.zellepay.com/qr-codes?data=ewogICJhY3Rpb24iIDogInBheW1lbnQiLAogICJuYW1lIiA6ICJBU0VFUyBGT09EUyBMTEMiLAogICJ0b2tlbiIgOiAiYXNlZXNmb29kcyIKfQ==" target="_blank" rel="noopener">Pay with Zelle</a>
-<p class="note">Opens Zelle's page for ASEES FOODS LLC. If your bank app doesn't open, use the QR code or Zelle tag below.</p>
-<p>Scan in your bank's app, or send by Zelle to <b>ASEES FOODS LLC</b>, Zelle tag:</p>
+<ol class="zsteps">
+<li><b>Copy our Zelle tag.</b> <button class="pbtn alt" id="cz" type="button">Copy aseesfoods</button></li>
+<li><b>Open your bank's app,</b> go to Zelle, then Send. Paste the tag as the recipient. The name shown should be <b>ASEES FOODS LLC</b>.</li>
+<li><b>Send exactly <span id="zamt"></span>.</b> No memo needed. <button class="pbtn alt" id="ca" type="button">Copy amount</button></li>
+</ol>
+<details class="note"><summary>Bank won't take the tag, or paying from another phone?</summary>
+<p>Send to our Zelle email instead: <b>orders@aseesfoodsllc.com</b> <button class="pbtn alt" id="ce" type="button">Copy email</button></p>
+<p>Or scan this code inside your bank's app, from a second device. You can also try <a id="zlink" href="https://enroll.zellepay.com/qr-codes?data=ewogICJhY3Rpb24iIDogInBheW1lbnQiLAogICJuYW1lIiA6ICJBU0VFUyBGT09EUyBMTEMiLAogICJ0b2tlbiIgOiAiYXNlZXNmb29kcyIKfQ==" target="_blank" rel="noopener">Zelle's own page</a>.</p>
 <img src="zelle.png" alt="Zelle QR code to pay ASEES FOODS LLC" width="600" height="673" style="display:block;width:min(260px,100%);height:auto">
-<p class="big">aseesfoods</p>
-<button class="pbtn alt" id="cz" type="button">Copy Zelle tag</button>
-<button class="pbtn alt" id="ca" type="button">Copy amount</button>
-<p class="note">In Zelle, send the amount above. No memo needed.</p>
+</details>
 </div>
 <div id="cardPay" hidden>
 <p id="cardNote"></p>
@@ -264,8 +269,9 @@ const PACK_DAYS = 3, ROAD_DAYS = [2,5];
 // Card and Zelle prices are always shown side by side, on every item and total, and card orders are billed at the card
 // price with no separate fee line: Visa and Mastercard ban added fees on debit cards, and New York wants the full card price shown.
 const CARD_ON = true, CARD_PCT = 4;
-const CARD = "Credit or debit card";
-const CARD_NOTE = `Card prices are ${CARD_PCT}% higher than Zelle prices to cover card processing. Pay by Zelle to avoid this.`;
+const CARD = "Credit or debit card"; // sent to the sheet's script, which looks for "card" in it; customers see CARD_LABEL
+const CARD_LABEL = "Apple Pay, Google Pay or card";
+const CARD_NOTE = `Fastest: Apple Pay, Google Pay, Shop Pay, PayPal or card, with the amount already filled in. These use the card price, ${CARD_PCT}% higher than Zelle prices to cover card processing. Pay by Zelle to avoid this.`;
 const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
@@ -437,9 +443,9 @@ let oid = "", dueStr = "", lastWa = "", sent = false;
 const znShow=()=>{ $("cardBox").hidden = !byCard(); $("znBox").hidden = $("zelleWhy").hidden = $("pay").value!=="Zelle"; setSent(sent); howChanged(); }; $("pay").addEventListener("change",()=>{ znShow(); render(); });
 
 if(TAKES_CARD){
- $("band").textContent = "Pick your jars, then pay by Zelle or card.";
+ $("band").textContent = "Pick your jars, then pay with Apple Pay, Google Pay, card or Zelle.";
  $("pay").hidden = true; $("payLabel").hidden = true; $("ways").hidden = false; $("cardWhy").hidden = false; $("cardWhy").textContent = CARD_NOTE;
- $("ways").insertAdjacentHTML("beforeend", "<div>" + [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value}${o.value===CARD?"<small></small>":""}</span><strong></strong></label>`).join("") + "</div>");
+ $("ways").insertAdjacentHTML("beforeend", "<div>" + [...$("pay").options].map((o,i)=>`<label data-pay="${o.value}"><input type="radio" name="way" value="${o.value}"${i?"":" checked"}><span>${o.value===CARD?CARD_LABEL+"<small></small>":o.value}</span><strong></strong></label>`).join("") + "</div>");
  $("ways").addEventListener("change",e=>{ $("pay").value = e.target.value; $("pay").dispatchEvent(new Event("change",{bubbles:true})); });
 }
 znShow();
@@ -452,7 +458,7 @@ function remember(k){ try { localStorage.setItem("asees_sent", JSON.stringify([{
 function clearErr(){ dupOk = ""; $("err").textContent = ""; $("err2").textContent = ""; $("err2").hidden = true; }
 ["input","change"].forEach(ev=>$("f").addEventListener(ev, clearErr));
 const goWord = () => byCard() ? "Continue" : "Send"; // the button's first word, for messages about it
-function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : byCard() ? "Continue to card payment" : "Send order on WhatsApp"; }
+function setSent(v){ sent = v; $("go").textContent = v ? "Open WhatsApp again" : byCard() ? "Continue to payment" : "Send order on WhatsApp"; }
 $("go").addEventListener("click",()=>sendOrder());
 function sendOrder(){
  // Order already sent and cart not touched since: just reopen WhatsApp, never log a second order.
@@ -535,7 +541,7 @@ function showPay(o, table){
  const msg = [`New ASEES order ${o.oid}`, ...o.items.map(l=>`- ${l.t} = $${money(l.v)}`), `Jars total: $${money(o.jars)}`, fee&&fee.v?`${o.how===LOCAL?"Delivery charge":fee.t}: $${money(fee.v)}`:`${feeName(o.how)}: Free`, `Total: $${money(o.tot)}`, o.name?`Name: ${o.name}`:"", o.phone?`WhatsApp: ${o.phone}`:"", o.how===LOCAL?`Delivery: ${o.address}`:o.how===SHIPPED?`Ship to: ${o.address}`:`${o.how}, ZIP ${o.address}`, o.pay===CARD ? "PAID by card" : `Paying by: ${o.pay}`, o.pay===CARD ? "" : "PAYMENT PENDING: this order is confirmed once the Zelle payment is received.", o.notes?`Notes: ${o.notes}`:""].filter(Boolean).join("\n");
  dueStr = money(o.tot);
  $("oid").textContent = o.oid; $("dtot").textContent = "$"+dueStr; $("dsum").innerHTML = table;
- $("ca").textContent = "Copy amount";
+ $("ca").textContent = "Copy amount"; $("cz").textContent = "Copy "+ZELLE; $("ce").textContent = "Copy email"; $("zamt").textContent = "$"+dueStr;
  $("zelleBox").hidden = o.pay!=="Zelle";
  $("cardPay").hidden = o.pay!==CARD;
  $("dhead").textContent = "Step 2: pay"; $("cardOk").hidden = true; $("after").hidden = o.pay===CARD;
@@ -564,7 +570,7 @@ function cardShow(c){
 }
 // The button is for customers who come back without paying.
 function cardWait(c){
- $("clink").href = c.url; $("clink").textContent = `Pay $${money(c.o.tot)} by card`; $("clink").hidden = false;
+ $("clink").href = c.url; $("clink").textContent = `Pay $${money(c.o.tot)} now`; $("clink").hidden = false;
  $("cardMsg").textContent = "Your order isn't placed until you pay. If the payment page didn't open, tap the button.";
  clearInterval(cardTimer); cardTimer = setInterval(()=>cardCheck(c), 6000);
 }
@@ -635,12 +641,13 @@ $("surveyBtns").addEventListener("click",e=>{
 });
 async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(e){b.textContent=t}}
 $("cz").addEventListener("click",e=>copy(ZELLE,e.currentTarget));
+$("ce").addEventListener("click",e=>copy("orders@aseesfoodsllc.com",e.currentTarget));
 $("ca").addEventListener("click",e=>copy(dueStr,e.currentTarget));
 render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 29-Dec-6</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-1</p>
 <script src="track.js"></script>
 </body>
 </html>
