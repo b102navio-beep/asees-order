@@ -265,19 +265,33 @@ const zipFits = (state,zip) => SHIP_ZIPS[state].split(",").some(r=>{ const [a,b]
 // Dates shown to customers: working days to pack an order, then the carrier's working days on the road.
 const PACK_DAYS = 3, ROAD_DAYS = [2,5];
 // Paying by card (Shopify checkout), on for customers since Dec 27, 2026. Set to false to hide it; opening the page with ?cardtest=1 shows it for testing.
-// Keep CARD_PCT in step with CardPay.gs in the order sheet's script.
+// A card order's total covers Shopify's standard fee, 2.9% + 30 cents, and no more: (Zelle total + 0.30) / 0.971 (Amit, Dec 30, 2026).
+// Keep CARD_RATE, CARD_FIXED and cardSplit in step with CardPay.gs in the order sheet's script.
 // Card and Zelle prices are always shown side by side, on every item and total, and card orders are billed at the card
 // price with no separate fee line: Visa and Mastercard ban added fees on debit cards, and New York wants the full card price shown.
-const CARD_ON = true, CARD_PCT = 4;
+const CARD_ON = true, CARD_RATE = 29, CARD_FIXED = 30; // per thousand, and cents
 const CARD = "Credit or debit card"; // sent to the sheet's script, which looks for "card" in it; customers see CARD_LABEL
 const CARD_LABEL = "Apple Pay, Google Pay or card";
-const CARD_NOTE = `Fastest: Apple Pay, Google Pay, Shop Pay, PayPal or card, with the amount already filled in. These use the card price, ${CARD_PCT}% higher than Zelle prices to cover card processing. Pay by Zelle to avoid this.`;
+const CARD_NOTE = `Fastest: Apple Pay, Google Pay, Shop Pay, PayPal or card, with the amount already filled in. Card prices are a little higher than Zelle prices to cover card processing, and the difference per jar gets smaller when you order more. Pay by Zelle to avoid this.`;
 const TAKES_CARD = CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1";
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
-const cardPrice = v => Math.round(v*(100+CARD_PCT))/100;
+// Card prices of one order. items: [{c: Zelle price of one in cents, q: how many}], fee: delivery charge in cents, or 0.
+// Cents that don't divide go on the delivery charge, or on lines they fit; a cent or two that fits nowhere is not charged.
+function cardSplit(items, fee){
+ const zelle = items.reduce((a,l)=>a+l.c*l.q, fee), total = Math.round((zelle+CARD_FIXED)*1000/(1000-CARD_RATE));
+ const each = items.map(l=>Math.floor(l.c*total/zelle)); let cardFee = Math.floor(fee*total/zelle);
+ let left = items.reduce((a,l,i)=>a-each[i]*l.q, total-cardFee);
+ if(fee){ cardFee += left; left = 0; }
+ items.map((l,i)=>i).sort((a,b)=>items[b].q-items[a].q || a-b).forEach(i=>{ if(items[i].q<=left){ each[i]++; left -= items[i].q; } });
+ return {each, fee:cardFee, total:total-left};
+}
+const cents = v => Math.round(v*100);
+const cardPrice = v => cardSplit([{c:cents(v),q:1}],0).total/100; // one jar ordered alone: in a bigger order it is never more
 const times = (v,n) => Math.round(v*n*100)/100; // the price of n of them, to the cent
 const byCard = () => TAKES_CARD && $("pay").value===CARD;
 const bothPrices = v => TAKES_CARD ? `$${money(v)} (card $${money(cardPrice(v))})` : `$${money(v)}`;
+// A delivery charge: its card price depends on the jars it goes with.
+const feePrices = v => TAKES_CARD && basket().length ? `$${money(v)} (card $${money(charge(true).v)})` : `$${money(v)}`;
 const HEARD = ["Friend or family","WhatsApp","Instagram","Google","Other"];
 const PICKUP = "Pickup", LOCAL = "Local delivery", DROP = "Drop-off (NY and CT)", SHIPPED = "Ship to me";
 const q = {};
@@ -295,18 +309,23 @@ $("menu").addEventListener("click",e=>{
 
 $("pay").innerHTML = ["Zelle", ...(TAKES_CARD?[CARD]:[])].map(p=>`<option>${p}</option>`).join("");
 
+const basket = () => Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{ const [i,s] = k.split("|"); return {n:ITEMS[i].n, s, q:v, c:cents(ITEMS[i].p[s])}; });
+// Getting the jars to the customer at the Zelle price, in dollars; 0 when free or not known yet.
+const plainFee = () => { const how = $("how").value, s = how===SHIPPED ? validQuote() : null; return how===LOCAL ? LOCAL_FEE : s ? s.price : 0; };
+const splitNow = () => cardSplit(basket(), cents(plainFee()));
 function lines(card = byCard()){
- return Object.entries(q).filter(([,v])=>v>0).map(([k,v])=>{const [i,s]=k.split("|");return {t:`${v} x ${ITEMS[i].n} ${s}`,v:times(card?cardPrice(ITEMS[i].p[s]):ITEMS[i].p[s],v),c:v*jarsIn(s)}});
+ const b = basket(), at = card && b.length ? splitNow().each : b.map(l=>l.c);
+ return b.map((l,i)=>({t:`${l.q} x ${l.n} ${l.s}`, v:times(at[i]/100,l.q), c:l.q*jarsIn(l.s)}));
 }
 const zip5 = id => { const m = $(id).value.trim().match(/^(\d{5})(-\d{4})?$/); return m ? m[1] : ""; };
-const jarCount = () => lines().reduce((a,b)=>a+b.c,0);
+const jarCount = () => lines(false).reduce((a,b)=>a+b.c,0);
 // The live quote from Shopify. It only counts for the exact jars, state and ZIP it was made for.
 let quote = null, asking = "", shipErr = "", shipTimer = 0;
 const zipStates = () => zip5("sz") ? SHIP_STATES.filter(s=>zipFits(s, zip5("sz"))) : [];
 // Card customers don't pick a state unless their ZIP area crosses a state line.
 const stateNow = () => { const fit = zipStates(); return byCard() && fit.length<2 ? fit[0]||"" : $("ss").value; };
 const QUOTE_LIFE = 10*60*1000;
-const shipKey = () => JSON.stringify([lines().map(l=>l.t), stateNow(), zip5("sz")]);
+const shipKey = () => JSON.stringify([lines(false).map(l=>l.t), stateNow(), zip5("sz")]);
 const shipReady = () => jarCount()>0 && !!stateNow() && !!zip5("sz");
 const validQuote = () => quote && quote.key===shipKey() && Date.now()-quote.at<QUOTE_LIFE ? quote : null;
 function askShip(){
@@ -330,9 +349,9 @@ function shipSoon(){
  shipErr = ""; clearTimeout(shipTimer); shipTimer = setTimeout(askShip, 600); render(); }
 // What getting the jars to the customer adds: {v: dollars, t: name on the order}, or null when free or not known yet.
 function charge(card = byCard()){
- const at = v => card ? cardPrice(v) : v, how = $("how").value, s = how===SHIPPED ? validQuote() : null;
- if(how===LOCAL) return {v:at(LOCAL_FEE), t:LOCAL};
- return s ? {v:at(s.price), t:`Shipping (${s.service})`} : null;
+ const how = $("how").value, s = how===SHIPPED ? validQuote() : null, v = card && basket().length ? splitNow().fee/100 : plainFee();
+ if(how===LOCAL) return {v, t:LOCAL};
+ return s ? {v, t:`Shipping (${s.service})`} : null;
 }
 // What the customer pays for getting the jars, in words. A shipping price that isn't in yet is never shown as free.
 const feeText = fee => fee && fee.v ? "$"+money(fee.v) : fee ? "Free" : $("how").value===SHIPPED ? "Price to come" : "Free";
@@ -361,10 +380,10 @@ const whenText = how => how===SHIPPED ? `Estimated arrival: ${workday(PACK_DAYS+
 const howMessage = () => `${howCost()} ${whenText($("how").value)}`.trim();
 function howCost(){
  const how = $("how").value, s = validQuote();
- if(how===LOCAL) return `Local delivery is ${bothPrices(LOCAL_FEE)}, within 5 miles of Allendale, NJ.`;
+ if(how===LOCAL) return `Local delivery is ${feePrices(LOCAL_FEE)}, within 5 miles of Allendale, NJ.`;
  if(how===DROP) return "Free drop-off for customers in New York and Connecticut.";
  if(how!==SHIPPED) return "Pickup is free.";
- if(jarCount() && s) return `Shipping: ${bothPrices(s.price)} by ${s.service}.`;
+ if(jarCount() && s) return `Shipping: ${feePrices(s.price)} by ${s.service}.`;
  return asking ? "Getting the shipping price..." : shipErr || "Add your jars and ZIP code to see the shipping price.";
 }
 // The order's total for one way of paying.
@@ -377,7 +396,7 @@ function showWays(){
  const plain = totalFor(false), card = totalFor(true), more = money(Math.round((card-plain)*100)/100);
  document.querySelectorAll("#ways label").forEach(l=>{ const c = l.dataset.pay===CARD;
   l.querySelector("strong").textContent = plain ? "$"+money(c?card:plain) : c ? "" : "Lowest price";
-  if(c) l.querySelector("small").textContent = plain ? `Costs $${more} more` : `Costs ${CARD_PCT}% more`; });
+  if(c) l.querySelector("small").textContent = plain ? `Costs $${more} more` : "Covers the card fee"; });
  $("other").hidden = !plain;
  $("other").textContent = byCard() ? `By Zelle: $${money(plain)}` : `By card: $${money(card)}`;
 }
@@ -647,7 +666,7 @@ render(); cardReturn();
 }
 </script>
 <p id="trackNote" style="text-align:center;color:#6b6258;font-size:13px;margin:18px auto 0;max-width:560px;padding:0 18px"></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-1</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:10px 0 8px">Form version 30-Dec-2</p>
 <script src="track.js"></script>
 </body>
 </html>
