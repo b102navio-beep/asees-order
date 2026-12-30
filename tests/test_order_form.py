@@ -355,6 +355,9 @@ def test_copy_buttons(browser):
     f.add(SARDI); f.details(pay="Zelle"); f.send()
     f.tap("#cz"); assert f.page.evaluate("navigator.clipboard.readText()") == "aseesfoods"
     f.tap("#ca"); assert f.page.evaluate("navigator.clipboard.readText()") == "18.99"
+    assert "Send exactly $18.99." in f.page.inner_text("#zelleBox") and f.page.is_hidden("#ce")
+    f.page.click("#zelleBox summary")
+    f.tap("#ce"); assert f.page.evaluate("navigator.clipboard.readText()") == "orders@aseesfoodsllc.com"
     f.close()
 
 
@@ -797,10 +800,11 @@ def test_customers_can_choose_card_and_zelle_is_first(form):
     p = form.page
     assert p.is_visible("#ways") and p.is_visible("#cardWhy")
     assert p.is_checked('input[name="way"][value="Zelle"]')
-    assert p.inner_text("#band") == "Pick your jars, then pay by Zelle or card."
+    assert p.inner_text("#band") == "Pick your jars, then pay with Apple Pay, Google Pay, card or Zelle."
     form.add(HARI)
     p.check('input[name="way"][value="Credit or debit card"]')
-    assert form.bar()[0] == "$13.51" and p.inner_text("#go") == "Continue to card payment"
+    assert "Apple Pay, Google Pay or card" in p.inner_text("#ways")
+    assert form.bar()[0] == "$13.51" and p.inner_text("#go") == "Continue to payment"
 
 
 def card_form(ship, reply, state="open", filled=True):
@@ -860,7 +864,7 @@ def test_card_and_zelle_prices_are_side_by_side_and_card_is_billed_in_full(ship)
     assert "$2.23 more than paying by Zelle" in f.page.inner_text("#sum")
     assert "secured by Shopify" in f.page.inner_text("#cardBox")
     pay_page(f); come_back(f)
-    assert f.page.inner_text("#clink") == "Pay $58.03 by card"
+    assert f.page.inner_text("#clink") == "Pay $58.03 now"
     assert "4% higher than Zelle prices" in f.page.inner_text("#cardNote")
 
 
@@ -868,7 +872,7 @@ def test_card_order_is_placed_only_after_it_is_paid(ship):
     f = card_form(ship, PAY_PAGE)
     p = f.page
     p.check("#ways input[value^=Credit]")
-    assert p.inner_text("#go") == "Continue to card payment"
+    assert p.inner_text("#go") == "Continue to payment"
     pay_page(f)
     assert not orders(f) and not f.whatsapp
     come_back(f); p.wait_for_timeout(500)
