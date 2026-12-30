@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Add order">
+<meta name="theme-color" content="#1f5b3a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Add an order</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#fbf6ec;color:#2b241c;font:17px/1.4 system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 16px 120px}
+main{max-width:520px;margin:auto}h1{font-size:24px;margin:4px 0 12px}h2{font-size:18px;margin:22px 0 6px}
+button,input,select,textarea{font:inherit;color:inherit}
+textarea,input,select{width:100%;padding:12px;border:1px solid #b9ae9c;border-radius:10px;background:#fff}
+textarea{min-height:92px;resize:vertical}label{display:block;margin:12px 0 0;font-weight:600}label input,label select{margin-top:4px;font-weight:400}label small{font-weight:400;color:#655b4e}
+.big{width:100%;min-height:54px;border:0;border-radius:12px;background:#1f5b3a;color:#fff;font-weight:700;margin:0 0 10px}
+.alt{background:#fff;color:#1f5b3a;border:2px solid #1f5b3a}
+.jar{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #e3d9c8}.jar span{flex:1}.jar small{display:block;color:#655b4e}
+.jar button{width:46px;height:46px;border-radius:50%;border:1px solid #1f5b3a;background:#fff;font-size:24px;line-height:1}.jar output{min-width:26px;text-align:center;font-weight:700;font-size:20px}
+.jar.on{background:#e6f0e4;margin:0 -8px;padding:8px;border-radius:10px}
+#warn{background:#fff0c2;border-radius:10px;padding:10px 12px 10px 30px;margin:12px 0}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#1f5b3a;color:#fff;padding:12px 16px max(12px,env(safe-area-inset-bottom))}
+#bar div{max-width:520px;margin:auto;display:flex;align-items:center;gap:12px}#bar strong{font-size:22px;flex:1}
+#bar button{min-height:50px;padding:0 22px;border:0;border-radius:10px;background:#fff;color:#1f5b3a;font-weight:700}#bar button:disabled{opacity:.6}
+#err{color:#a11d12;font-weight:600;min-height:1.4em;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+<section id="edit">
+<h1>Add an order</h1>
+<button class="big" id="paste" type="button">Paste the message</button>
+<textarea id="msg" aria-label="The customer's message" placeholder="Or tap here and type it. For a phone call, tap the microphone on your keyboard and say it: 2 Sardi and 1 Nimbu"></textarea>
+<ul id="warn" role="status" hidden></ul>
+<h2>Jars</h2><div id="jars"></div>
+<h2>Customer</h2>
+<label>Name <input id="nm" autocomplete="off" autocapitalize="words"></label>
+<label>Phone <small>(if you have it)</small> <input id="ph" type="tel" autocomplete="off"></label>
+<label>How they get it <select id="how"></select></label>
+<div id="addr" hidden><label>Street <input id="st" autocomplete="off"></label><label id="cityBox">City <input id="ci" autocomplete="off"></label></div>
+<label><span id="zl">ZIP code <small>(if you have it)</small></span> <input id="zp" inputmode="numeric" maxlength="5" autocomplete="off"></label>
+<label id="stateBox" hidden>State <select id="ss"></select></label>
+<p id="ship" role="status"></p>
+<label>Notes <small>(optional)</small> <input id="nt" autocomplete="off"></label>
+<p id="err" role="alert"></p>
+</section>
+<section id="done" hidden>
+<h1>Order sent</h1>
+<p id="what"></p>
+<p>You and Amit should get the usual order email in a minute or two. If it doesn't come, check the order sheet before adding it again.</p>
+<button class="big" id="reply" type="button">Copy a reply for the customer</button>
+<textarea id="replyText" aria-label="Reply for the customer" rows="7"></textarea>
+<button class="big alt" id="again" type="button" style="margin-top:12px">Add another order</button>
+</section>
+</main>
+<div id="bar"><div><strong id="tot">$0</strong><button id="save" type="button" disabled>Save order</button></div></div>
+<script src="read.js"></script>
+<script src="add.js"></script>
+</body>
+</html>
