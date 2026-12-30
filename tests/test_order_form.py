@@ -14,7 +14,7 @@ import re
 from urllib.parse import unquote
 
 import pytest
-from playwright.sync_api import Error as PlaywrightError, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = os.environ.get("ASEES_URL") or (ROOT / "index.html").as_uri()
@@ -29,14 +29,6 @@ DEVICES = {
 NIMBU, SARDI, HARI = "0|8 oz", "1|12 oz", "2|8 oz"
 OG_SET, OG_12 = "3|6 oz (set of 2)", "3|12 oz"
 BT_SET, BT_12 = "4|6 oz (set of 2)", "4|12 oz"
-
-
-@pytest.fixture(scope="session")
-def browser():
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def set_sold_out(ctx, names):
