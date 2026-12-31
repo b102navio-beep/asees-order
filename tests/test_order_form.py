@@ -605,6 +605,87 @@ def test_google_is_off_away_from_the_live_address(opened):
     assert f.page.evaluate("window.dataLayer === undefined")
 
 
+# ---------- click counting (track.js) ----------
+
+@pytest.fixture
+def live(browser):
+    """The pages as if on the live address, where Google Analytics is on. Google itself is stubbed."""
+    from pathlib import Path
+    root, site = Path(__file__).resolve().parent.parent, "https://order.aseesfoodsllc.com/"
+    ctx = browser.new_context(); pages = []
+
+    def serve(route):
+        url = route.request.url
+        f = root / (url.split("?")[0][len(site):] or ".") if url.startswith(site) else None
+        if f and f.is_dir():
+            f = f / "index.html"
+        route.fulfill(path=str(f)) if f and f.is_file() else route.fulfill(status=200, body="")
+
+    ctx.route(lambda u: u.startswith("http"), serve)
+
+    def make(path=""):
+        page = ctx.new_page(); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.goto(site + path); pages.append(page)
+        page.taps = lambda: page.evaluate("dataLayer.map(a=>[...a]).filter(a=>a[0]==='event').map(a=>a[1])")
+        return page
+
+    yield make
+    for p in pages:
+        assert not p.errors
+    ctx.close()
+
+
+def test_every_tap_on_a_zelle_order_is_named(live):
+    p = live()
+    p.click(f'button[data-k="{NIMBU}"][data-d="1"]'); p.click(f'button[data-k="{NIMBU}"][data-d="-1"]'); p.click(f'button[data-k="{BT_SET}"][data-d="1"]')
+    p.click(f'button[data-k="{BT_SET}"][data-d="-1"]'); p.click("#go")
+    p.click(f'button[data-k="{HARI}"][data-d="1"]'); p.locator(".more").first.click(); p.locator(".more").first.click(); p.locator(".pic").first.click()
+    p.locator("#ways label").nth(1).click(); p.locator("#ways label").nth(0).click()
+    p.select_option("#how", "Pickup"); p.click("#go"); p.click("#nm"); p.fill("#nm", "Asha Rao"); p.fill("#ph", "9145550100"); p.fill("#sz", "07401")
+    with p.context.expect_page():
+        p.click("#go")
+    p.click("#cz"); p.click("#paid"); p.click("#surveyBtns button")
+    assert p.taps() == ["tap_add_nimbu_mirch_8_oz", "tap_remove_nimbu_mirch_8_oz", "tap_add_butter_tomato_6_oz_set_of_2",
+                        "tap_remove_butter_tomato_6_oz_set_of_2", "tap_send_order_on_whatsapp", "stopped_no_jars",
+                        "tap_add_hari_mirch_8_oz", "tap_about_nimbu_mirch", "tap_close_about_nimbu_mirch", "tap_picture_nimbu_mirch",
+                        "tap_pay_card", "tap_pay_zelle", "choose_pickup", "tap_send_order_on_whatsapp", "stopped_name", "tap_field_name",
+                        "tap_send_order_on_whatsapp", "order_sent", "tap_copy_zelle_tag", "tap_i_ve_sent_the_payment", "tap_heard_friend_or_family"]
+
+
+def test_clicks_never_carry_what_was_typed_or_an_order_link(live):
+    p = live("?from=p-7k2m9x")
+    p.click(f'button[data-k="{HARI}"][data-d="1"]'); p.select_option("#how", "Pickup")
+    p.fill("#nm", "Asha Rao"); p.fill("#ph", "9145550100"); p.fill("#sz", "07401"); p.fill("#nt", "ring twice")
+    with p.context.expect_page():
+        p.click("#go")
+    with p.context.expect_page():
+        p.click("#walink")
+    # Every control on the page, clicked wherever it is, including the ones that hold an order's own link or number.
+    p.evaluate("document.addEventListener('click', e => e.preventDefault())")
+    for el in p.locator("a:visible, button:visible, input:visible, select:visible, textarea:visible, summary:visible, #done p:visible").all():
+        el.click(force=True, timeout=2000) if el.is_visible() else None
+    layer = p.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
+    assert "tap_whatsapp_after_order" in layer and "tap_change_my_order" in layer
+    assert not re.search(r"Asha|asha|914555|07401|ring|7k2m9x|AS-|as_\d|wa\.me|#change|http[^\"]*\?(?!utm)", layer), layer
+    assert not [t for t in p.taps() if len(t) > 40 or "other" in t]
+
+
+@pytest.mark.parametrize("path,sel,name", [("b/NM/", ".others a", "tap_open_b_hm"), ("b/NM/", "form button", "tap_check_lot_code"),
+                                           ("b/NM/", ".contact a", "tap_email"), ("story/", "#order", "tap_open_order_form")])
+def test_other_pages_count_clicks_too(live, path, sel, name):
+    p = live(path)
+    p.evaluate("document.addEventListener('click', e => e.preventDefault())")
+    p.locator(sel).first.click()
+    assert p.taps() == [name] and "what gets tapped" in p.inner_text("#trackNote")
+
+
+def test_owner_device_clicks_are_not_counted(live):
+    p = live("?from=owner")
+    p.click(f'button[data-k="{HARI}"][data-d="1"]')
+    assert p.evaluate("window.dataLayer === undefined")
+
+
 def test_shipping_is_the_starting_choice(ship):
     f = ship(); p = f.page
     assert p.locator("#how option").all_inner_texts() == ["Ship to me", "Pickup", "Local delivery", "Drop-off (NY and CT)"]

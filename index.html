@@ -554,7 +554,7 @@ function sendOrder(){
  };
  const bad = problem(), err = bad ? bad[0] : "";
  $("err").textContent = err; $("err2").textContent = err; $("err2").hidden = !err;
- if(bad){ const f = $(bad[1]); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
+ if(bad){ if(window.asees) asees.stopped(bad[1]); const f = $(bad[1]); f.scrollIntoView({behavior:"smooth",block:"center"}); if(f.tagName==="INPUT") f.focus({preventScroll:true}); return; }
  if(edit) return changeSave(L, tot, how, {street:how===LOCAL ? $("ad").value.trim() : how===SHIPPED ? $("sa").value.trim() : "", city:how===SHIPPED ? $("sc").value.trim() : "", state:how===SHIPPED ? st : "", zip});
  // Same customer, same jars, already sent from this phone in the last 24 hours (e.g. after a page reload):
  // ask once before logging a second order. A second tap on Send places it as a new order.
