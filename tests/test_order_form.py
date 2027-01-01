@@ -571,7 +571,6 @@ def test_typing_without_sending_sends_nothing(opened):
     f = opened("?from=wa")
     f.add(NIMBU); f.details(name="Asha Rao")
     assert f.posts == [] and "Asha" not in json.dumps(f.visits) and len(f.visits) == 1
-    assert "only when you tap Send" in f.page.inner_text("#trackNote")
 
 
 def test_google_gets_no_personal_code(browser):
@@ -596,7 +595,6 @@ def test_google_gets_no_personal_code(browser):
     assert tags == ["https://www.googletagmanager.com/gtag/js?id=G-ZH4BCY0F6Y"]
     assert "utm_source=personal" in layer and "order_sent" in layer
     assert not any(x in layer for x in ("7k2m9x", "Asha", "9145550100", "AS-"))
-    assert "Google Analytics" in page.inner_text("#trackNote")
     ctx.close()
 
 
@@ -677,7 +675,31 @@ def test_other_pages_count_clicks_too(live, path, sel, name):
     p = live(path)
     p.evaluate("document.addEventListener('click', e => e.preventDefault())")
     p.locator(sel).first.click()
-    assert p.taps() == [name] and "what gets tapped" in p.inner_text("#trackNote")
+    assert p.taps() == [name]
+
+
+@pytest.mark.parametrize("path", ["", "b/NM/", "b/HM/", "b/SKM/", "story/"])
+def test_privacy_policy_link_replaces_the_tracking_note(live, path):
+    p = live(path)
+    assert "We count visits" not in p.inner_text("body")
+    with p.context.expect_page() as opened:
+        p.click("text=Privacy policy")
+    policy = opened.value
+    policy.wait_for_load_state()
+    assert policy.url.endswith("/privacy/") and policy.inner_text("h1") == "Privacy policy"
+    assert all(x in policy.inner_text("main") for x in ("We count visits", "Google Analytics", "personal link", "only when you send your order"))
+    assert policy.evaluate("window.dataLayer === undefined"), "the policy page itself counts nothing"
+    assert p.taps() == ["tap_open_privacy"]
+
+
+def test_policy_button_goes_back_to_the_order_with_the_jars_kept(live):
+    p = live()
+    p.click(f'button[data-k="{HARI}"][data-d="1"]')
+    with p.context.expect_page() as opened:
+        p.click("text=Privacy policy")
+    with opened.value.expect_event("close"):
+        opened.value.click("#order")
+    assert p.inner_text("#tot") == "$12.99"
 
 
 def test_owner_device_clicks_are_not_counted(live):
