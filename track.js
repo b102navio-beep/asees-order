@@ -5,6 +5,7 @@
 // What is counted here is described to customers in privacy/index.html. Change both together.
 //   ?from=wa, ?from=ig, ?from=qr    where a link was shared
 //   ?from=p-7k2m9x                  a personal link: a random code. Who it belongs to is only in the private sheet ("Links" tab).
+//   no ?from=                       the plain link: fromApp() below looks at which app or site opened it. Most WhatsApp taps don't say, so they stay "direct".
 //   ?from=owner                     stops counting this phone or computer
 (function(){
  const GA_ID = "G-ZH4BCY0F6Y"; // Google Analytics "ASEES order form". Empty turns it off.
@@ -19,7 +20,19 @@
  const given = /^[a-z0-9][a-z0-9-]{0,19}$/.test(q) ? q : "";
  if(given==="owner") store(device,"asees_owner","1");
  const off = store(device,"asees_owner")==="1";
- const src = given && given!=="owner" ? given : store(visit,"asees_from") || (jar ? "qr" : "direct");
+ // The app or site that opened the plain link, when the browser says so. Only our own short code is kept, never the address it came from.
+ const fromApp = () => {
+  const ua = navigator.userAgent, r = document.referrer, host = (r.match(/^(?:https?|android-app):\/\/([^\/?#:]+)/i)||["",""])[1].toLowerCase();
+  if(host===location.hostname) return "direct";
+  const is = d => host===d || host.endsWith("."+d);
+  if(/\bInstagram\b/.test(ua) || is("instagram.com") || host==="com.instagram.android") return "ig";
+  if(/\bFBA[NV]\b/.test(ua) || is("facebook.com") || is("messenger.com") || /^com\.facebook\./.test(host)) return "fb";
+  if(is("whatsapp.com") || /^com\.whatsapp(\.|$)/.test(host)) return "wa";
+  if(/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host) && !/^(mail|docs|drive|script|accounts)\./.test(host) || host==="com.google.android.googlequicksearchbox") return "google";
+  if(is("bing.com") || is("duckduckgo.com") || is("search.yahoo.com")) return "search";
+  return is("aseesfoodsllc.com") ? "store" : story ? "story" : "direct";
+ };
+ const src = given && given!=="owner" ? given : store(visit,"asees_from") || (jar ? "qr" : fromApp());
  store(visit,"asees_from",src);
  const ga = GA_ID && !off && location.hostname==="order.aseesfoodsllc.com"; // tests and previews are not counted
  const count = name => { if(ga) window.gtag("event",name.slice(0,40)); }; // Google's limit is 40 letters
