@@ -12,19 +12,19 @@ STORAGE = 'Keep refrigerated at 40°F or below.'
 KITCHEN = 'Made in a shared kitchen that also handles milk, wheat, soy, eggs, peanuts, tree nuts and sesame.'
 
 JARS = [
-    dict(code='NM', lot='NM', name='Nimbu Mirch', eng='Lemon chilli pickle in mustard oil', img='b/img/nimbu-front.jpg',
+    dict(code='NM', lot='NM', old='NM', name='Nimbu Mirch', eng='Lemon chilli pickle in mustard oil', img='b/img/nimbu-front.jpg',
          net='8 oz (227 g)', sku='ASEES-NM-08',
          ing='Organic lemon, green chilli, organic mustard oil, mustard seeds, organic spices.',
          story=['Nimbu mirch, lemon and green chilli, is the pickle that sits on the table at every meal in so many Indian homes. Sharp, sour and hot, it wakes up a plain plate of dal and rice.',
                 'Ours is made in small batches with organic lemon, fresh green chilli, mustard seeds and our own spice mix, set in organic mustard oil.'],
          enjoy=['With dal, rice and a spoon of ghee', 'Alongside parathas, poori or thepla', 'Chopped into a sandwich, wrap or egg bhurji']),
-    dict(code='HM', lot='HM', name='Hari Mirch', eng='Green chilli pickle in mustard oil', img='b/img/hari-front.jpg',
+    dict(code='HM', lot='HM', old='HM', name='Hari Mirch', eng='Green chilli pickle in mustard oil', img='b/img/hari-front.jpg',
          net='8 oz (227 g)', sku='ASEES-HM-08',
          ing='Green chilli, organic mustard oil, organic lemon, mustard seeds, organic spices.',
          story=['Hari mirch is green chilli pickle at its simplest: fresh chillies, spice, oil and a squeeze of lemon.',
                 'Ours is made in small batches with organic mustard oil, organic lemon and mustard seeds. It is hot and tangy, the bite that a home-cooked thali is missing without it.'],
          enjoy=['With khichdi, dal-chawal or curd rice', 'Next to aloo paratha and a bowl of dahi', 'Sliced over chaat, eggs or a cheese toastie']),
-    dict(code='SKM', lot='SK', name='Sardi ka Magic', eng='Cauliflower, turnip and carrot pickle', img='b/img/sardi-front.jpg',
+    dict(code='SKM', lot='SM', old='SK', name='Sardi ka Magic', eng='Cauliflower, turnip and carrot pickle', img='b/img/sardi-front.jpg',
          net='12 oz (340 g)', sku='ASEES-SKM-12',
          ing='Organic carrot, organic turnip, organic cauliflower, organic mustard oil, organic onion, organic garlic, organic ginger, organic jaggery, organic apple cider vinegar, mustard seeds, organic spices.',
          story=['Sardi ka Magic is the winter pickle of North India: gobhi, shalgam and gajar (cauliflower, turnip and carrot), made when the cold months bring the best vegetables.',
@@ -38,7 +38,7 @@ PAGE = '''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name} – meet your batch | Asees Foods</title>
-<meta name="description" content="{name}, {eng_l}. Ingredients, storage and how to read the lot code on your jar.">
+<meta name="description" content="{name}, {eng_l}. Ingredients, storage and how to read the batch number on your jar.">
 <link rel="canonical" href="https://aseesfoodsllc.com/b/{code}">
 <meta property="og:title" content="{name} – meet your batch">
 <meta property="og:description" content="{eng}. Small batch, made fresh, kept cold.">
@@ -113,23 +113,22 @@ footer{{font-size:.85rem;color:var(--mute);text-align:center;padding:18px;border
 </section>
 
 <section>
-<div class="cold"><b>KEEP REFRIGERATED</b><br>{storage} Use a clean, dry spoon each time, keep the pickle under the oil, and enjoy it by the use-by date printed on your label.</div>
+<div class="cold"><b>KEEP REFRIGERATED</b><br>{storage} Use a clean, dry spoon each time, keep the pickle under the oil, and enjoy it by the best-by date on your jar.</div>
 </section>
 
 <section>
-<h2>Read your lot code</h2>
-<p>The box on the back label shows your lot and use-by date. Your lot looks like this:</p>
-<div class="lot" aria-label="Example lot code L-{lot}-26353-A"><span>L</span><span>{lot}</span><span>26353</span><span>A</span></div>
+<h2>Read your batch number</h2>
+<p>Look under the jar. The sticker on the bottom shows your batch number, after the word LOT, and your best-by date. The batch number looks like this:</p>
+<div class="lot" aria-label="Example batch number {lot}-261228-1"><span>{lot}</span>-<span>261228</span>-<span>1</span></div>
 <dl class="key">
-<dt>L</dt><dd>Lot</dd>
 <dt>{lot}</dt><dd>{name}</dd>
-<dt>26</dt><dd>Year made (2026)</dd>
-<dt>353</dt><dd>Day of the year it was made (353 is December 19)</dd>
-<dt>A</dt><dd>Batch made that day (A is the first, B the second)</dd>
+<dt>261228</dt><dd>The day it was made: year, month, day (December 28, 2026)</dd>
+<dt>1</dt><dd>Batch made that day (1 is the first, 2 the second)</dd>
 </dl>
+<p>Does your jar have a label on the back instead? Its lot looks like L-{old}-26353-A, and you can check that here too.</p>
 <form id="f" class="card" novalidate>
-<label for="lotin">Type the lot from your jar</label>
-<div class="row"><input id="lotin" name="lot" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="L-{lot}-26353-A"><button>Check</button></div>
+<label for="lotin">Type the batch number from your jar</label>
+<div class="row"><input id="lotin" name="lot" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="{lot}-261228-1"><button>Check</button></div>
 <div id="out" role="status" aria-live="polite"></div>
 </form>
 </section>
@@ -141,9 +140,9 @@ footer{{font-size:.85rem;color:var(--mute);text-align:center;padding:18px;border
 
 <section class="contact">
 <h2>Questions about your jar?</h2>
-<p>We'd love to hear from you. Tell us your lot code and we can look up your batch.</p>
+<p>We'd love to hear from you. Tell us your batch number and we can look up your batch.</p>
 <p>Email <a href="mailto:orders@aseesfoodsllc.com">orders@aseesfoodsllc.com</a><br>WhatsApp <a href="https://wa.me/15512976601">551-297-6601</a></p>
-<p style="color:var(--mute)">Made by ASEES Foods LLC, Englewood, NJ 07631</p>
+<p style="color:var(--mute)">Made by ASEES Foods LLC, Allendale, NJ 07401</p>
 </section>
 
 <section>
@@ -158,14 +157,16 @@ footer{{font-size:.85rem;color:var(--mute);text-align:center;padding:18px;border
 var NAMES={names};
 var f=document.getElementById('f'),inp=document.getElementById('lotin'),out=document.getElementById('out');
 function check(v){{
-  var m=String(v).toUpperCase().replace(/\\s+/g,'').match(/^L-?([A-Z]{{2,3}})-?(\\d{{2}})(\\d{{3}})-?([A-Z])$/);
-  if(!m){{out.className='bad';out.textContent='That doesn\\u2019t look like a lot code. It starts with L and looks like L-{lot}-26353-A.';return;}}
-  var yr=2000+ +m[2],day=+m[3],d=new Date(Date.UTC(yr,0,day));
-  if(day<1||d.getUTCFullYear()!==yr){{out.className='bad';out.textContent='The day number in that code isn\\u2019t a real date. Please check the label again.';return;}}
+  var t=String(v).toUpperCase().replace(/[\\u2010-\\u2015]/g,'-').replace(/\\s+/g,'').replace(/^LOT[:#]?/,'');
+  var m=t.match(/^([A-Z]{{2}})-?(\\d{{2}})(\\d{{2}})(\\d{{2}})-?([1-9]\\d?)$/),old=m?null:t.match(/^L-?([A-Z]{{2,3}})-?(\\d{{2}})(\\d{{3}})-?([A-Z])$/),d,n,ok;
+  if(m){{d=new Date(Date.UTC(2000+ +m[2],m[3]-1,+m[4]));ok=d.getUTCMonth()===m[3]-1&&d.getUTCDate()===+m[4];n=+m[5];}}
+  else if(old){{m=old;d=new Date(Date.UTC(2000+ +m[2],0,+m[3]));ok=+m[3]>0&&d.getUTCFullYear()===2000+ +m[2];n=m[4].charCodeAt(0)-64;}}
+  else{{out.className='bad';out.textContent='That doesn\\u2019t look like a batch number. It looks like {lot}-261228-1.';return;}}
+  if(!ok){{out.className='bad';out.textContent='The date in that number isn\\u2019t a real date. Please check your jar again.';return;}}
   var p=NAMES[m[1]],when=d.toLocaleDateString('en-US',{{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}});
-  var n=m[4].charCodeAt(0)-64,ord=['first','second','third','fourth','fifth'][n-1]||('number '+n);
+  var ord=['first','second','third','fourth','fifth'][n-1]||('number '+n);
   out.className='';
-  out.textContent=(p?p:'Asees pickle ('+m[1]+')')+', made on '+when+', the '+ord+' batch that day.'+(p&&m[1]!=='{lot}'?' This page is for {name}; scan the QR on that jar for its own page.':'');
+  out.textContent=(p?p:'Asees jar ('+m[1]+')')+', made on '+when+', the '+ord+' batch that day.'+(p&&p!=='{name}'?' This page is for {name}.':'');
 }}
 f.addEventListener('submit',function(e){{e.preventDefault();check(inp.value);}});
 var q=new URLSearchParams(location.search).get('lot');if(q){{inp.value=q;check(q);}}
@@ -175,12 +176,13 @@ var q=new URLSearchParams(location.search).get('lot');if(q){{inp.value=q;check(q
 </html>
 '''
 
-names = {j['lot']: j['name'] for j in JARS}
+names = {k: j['name'] for j in JARS for k in (j['lot'], j['old'])}
+names.update(OG='OG Masala', BT='Butter Tomato')
 for j in JARS:
     e = html.escape
     others = ''.join(f'<a href="/b/{o["code"]}/">{e(o["name"])}</a>' for o in JARS if o is not j)
     page = PAGE.format(
-        code=j['code'], lot=j['lot'], name=e(j['name']), eng=e(j['eng']), eng_l=e(j['eng'].lower()),
+        code=j['code'], lot=j['lot'], old=j['old'], name=e(j['name']), eng=e(j['eng']), eng_l=e(j['eng'].lower()),
         img=j['img'], net=e(j['net']), sku=j['sku'], ing=e(j['ing']), kitchen=e(KITCHEN), storage=e(STORAGE),
         story=''.join(f'<p>{e(s)}</p>' for s in j['story']),
         enjoy=''.join(f'<li>{e(s)}</li>' for s in j['enjoy']),

@@ -1206,3 +1206,21 @@ def test_sold_out_jars_are_shown_but_cannot_be_added(browser, device):
     f.details(); f.send()
     assert f.posts[0]["items"] == "1 x Hari Mirch 8 oz" and f.errors == []
     f.close()
+
+
+@pytest.mark.parametrize("path,typed,says", [
+    ("b/NM/", "LOT: NM-261228-1", "Nimbu Mirch, made on Monday, December 28, 2026, the first batch that day."),
+    ("b/SKM/", "sm-261228-2", "Sardi ka Magic, made on Monday, December 28, 2026, the second batch that day."),
+    ("b/SKM/", "L-SK-26353-A", "Sardi ka Magic, made on Saturday, December 19, 2026, the first batch that day."),
+    ("b/HM/", "NM-261228-1", "Nimbu Mirch, made on Monday, December 28, 2026, the first batch that day. This page is for Hari Mirch."),
+    ("b/HM/", "HM-261331-1", "The date in that number isn’t a real date. Please check your jar again."),
+    ("b/HM/", "hello", "That doesn’t look like a batch number. It looks like HM-261228-1."),
+])
+def test_jar_page_reads_the_batch_number(browser, path, typed, says):
+    """The bottom sticker writes NM-261228-1; jars with a back label have L-NM-26353-A. Both work."""
+    page = browser.new_page()
+    page.goto((os.environ.get("ASEES_URL") or ROOT.as_uri()).rstrip("/") + "/" + path + ("" if os.environ.get("ASEES_URL") else "index.html"))
+    page.fill("#lotin", typed)
+    page.click("#f button")
+    assert page.inner_text("#out") == says
+    page.close()
