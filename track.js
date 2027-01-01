@@ -2,6 +2,7 @@
 // Visits go to our sheet and Google Analytics. Clicks go only to Google Analytics, each under its own plain name ("tap_add_nimbu_mirch_8_oz"),
 // so Reports > Engagement > Events lists them with nothing to set up there. Names come from the page's own fixed words, never from
 // what a visitor typed, a link's address or an order number: see tapName before adding a button.
+// What is counted here is described to customers in privacy/index.html. Change both together.
 //   ?from=wa, ?from=ig, ?from=qr    where a link was shared
 //   ?from=p-7k2m9x                  a personal link: a random code. Who it belongs to is only in the private sheet ("Links" tab).
 //   ?from=owner                     stops counting this phone or computer
@@ -26,8 +27,6 @@
  window.asees = {src: off ? "owner" : src, sent(){ count("order_sent"); },
   // The form didn't go through because something is missing. field = the id of what is missing, never what is in it.
   stopped(field){ count("stopped_"+(field==="menu" ? "no_jars" : FIELDS[field]||"other")); }};
- const note = document.getElementById("trackNote");
- if(note) note.textContent = "We count visits, what gets tapped and which link was used" + (GA_ID ? ". Google Analytics also shows us the approximate city and type of device." : ".") + (jar || story ? "" : " Your name and number reach us only when you tap Send.");
  if(off) return;
  if(!story && store(visit,"asees_seen_"+page)!=="1"){ // the sheet only knows the form and the jar pages
   store(visit,"asees_seen_"+page,"1");
