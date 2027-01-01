@@ -56,7 +56,7 @@ section{margin-bottom:20px}
 h2{font-size:24px;margin-bottom:8px}
 .item{display:grid;grid-template-columns:78px 1fr;gap:0 12px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px 4px;margin-bottom:8px}
 /* The picture on the label's left side. The whole label is behind "About this jar". */
-.item .pic{width:66px;justify-self:center;height:80px;border-radius:6px;background:#fff no-repeat -3px -5px/208px 104px}
+.item .pic{width:60px;justify-self:center;height:80px;border-radius:6px;background:#fff no-repeat -5px -5px/208px 104px}
 .item h3{margin:0;font:italic 700 21px/1.15 Fraunces,Georgia,serif;color:var(--chi)}
 .item small{display:block;color:var(--grn);font-size:13px;font-weight:600;line-height:1.35}
 .more{min-height:36px;border:0;background:none;padding:0;color:var(--grn);font-size:14px;font-weight:600;text-decoration:underline}
@@ -250,7 +250,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 const ZELLE = "aseesfoods";  // ASEES FOODS LLC Zelle tag
 const WA = "15512976601";
 const LOG = "https://script.google.com/macros/s/AKfycbxLFuFCvDD8vE55CD4amG4hixsIO0FFGMz8M3fp6m0B-LbXXtCKoyU1xi5kRaj_yLHTxQ/exec"; // ASEES Orders Google Sheet
-const LABELS = "20261229c"; // change when a label picture changes, so no browser shows an old one
+const LABELS = "20270101a"; // change when a label picture changes, so no browser shows an old one
 const ITEMS = [
  {n:"Nimbu Mirch",d:"Lemon chilli pickle",i:"nimbu.jpg",b:["Tangy lemon with green chilli","No preservatives","Good with dal, rice and parathas"],p:{"8 oz":12.99}},
  {n:"Sardi ka Magic",d:"Gobhi, shalgam, gajar",i:"sardi.jpg",b:["Sweet and sour winter pickle","Jaggery and apple cider vinegar, no preservatives","Good with parathas, or straight from the jar"],p:{"12 oz":18.99}},
@@ -805,7 +805,7 @@ if(CHANGING) changeOpen(); else cardReturn();
 }
 </script>
 <p style="text-align:center;font-size:13px;margin:12px 0 0"><a href="/privacy/" target="_blank" rel="opener" style="display:inline-block;padding:10px 14px;color:#6b6258">Privacy policy</a></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:2px 0 8px">Form version 1-Jan-1</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:2px 0 8px">Form version 1-Jan-2</p>
 <script src="track.js"></script>
 </body>
 </html>
