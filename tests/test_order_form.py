@@ -561,6 +561,43 @@ def test_link_source_is_counted_once_and_saved_with_the_order(opened, query, src
     assert f.posts[0]["src"] == src
 
 
+IG_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 360.0.0.30.109 (iPhone16,1; iOS 18_1; en_US)"
+FB_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/490.0.0.44.109]"
+
+
+@pytest.mark.parametrize("path,ua,referrer,src", [
+    ("", IG_APP, "", "ig"), ("", None, "https://l.instagram.com/?u=secret", "ig"), ("", FB_APP, "", "fb"), ("", None, "https://lm.facebook.com/", "fb"),
+    ("", None, "https://web.whatsapp.com/", "wa"), ("", None, "android-app://com.whatsapp/", "wa"), ("", None, "https://www.google.com/", "google"),
+    ("", None, "https://www.google.co.in/", "google"), ("", None, "https://mail.google.com/", "direct"), ("", None, "https://www.bing.com/", "search"),
+    ("", None, "https://www.aseesfoodsllc.com/", "store"), ("", None, "https://notinstagram.com/", "direct"), ("", None, "", "direct"),
+    ("", None, "https://order.aseesfoodsllc.com/story/", "direct"), ("story/", None, "", "story"), ("story/", None, "https://order.aseesfoodsllc.com/", "direct"),
+    ("?from=wa", IG_APP, "", "wa"), ("?from=p-7k2m9x", None, "https://www.google.com/", "p-7k2m9x"), ("b/NM/", None, "https://www.google.com/", "qr")])
+def test_plain_link_says_which_app_opened_it(browser, path, ua, referrer, src):
+    """The plain link is the one in people's chats and on Instagram, so the page works out the source itself. A marked link always wins."""
+    from pathlib import Path
+    root, site = Path(__file__).resolve().parent.parent, "https://order.aseesfoodsllc.com/"
+    ctx = browser.new_context(**({"user_agent": ua} if ua else {})); page = ctx.new_page(); sent = []
+
+    def serve(route):
+        url = route.request.url
+        if "/macros/" in url and route.request.post_data:
+            sent.append(route.request.post_data)
+        f = root / (url.split("?")[0][len(site):] or ".") if url.startswith(site) else None
+        f = f / "index.html" if f and f.is_dir() else f
+        route.fulfill(path=str(f)) if f and f.is_file() else route.fulfill(status=200, body="")
+
+    ctx.route(lambda u: u.startswith("http"), serve)
+    page.add_init_script(f"Object.defineProperty(document, 'referrer', {{get: () => {json.dumps(referrer)}}})")
+    page.goto(site + path); page.wait_for_timeout(200)
+    assert page.evaluate("asees.src") == src
+    layer = page.evaluate("JSON.stringify(dataLayer.map(a=>[...a]))")
+    assert "secret" not in layer + "".join(sent)
+    if path == "story/" and not referrer:  # the form keeps "story" when it is opened from there
+        page.click("#order"); page.wait_for_load_state()
+        assert page.evaluate("asees.src") == "story"
+    ctx.close()
+
+
 def test_owner_link_stops_counting_that_device(opened):
     f = opened("?from=owner")
     f.page.goto(URL + "?from=wa"); f.page.wait_for_load_state("networkidle")
