@@ -190,7 +190,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 <style>
 #done{margin-top:26px;border:2px solid var(--tur);border-radius:14px;padding:18px}
 #done h2{font-size:24px}
-.ask{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.ask,.paybox{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 .pbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:10px;background:#008cff;color:#fff;font-weight:600;text-decoration:none;margin:8px 8px 0 0;border:0}
 .pbtn.alt{background:var(--grn)}
 .zsteps{margin:12px 0;padding-left:22px}
@@ -301,6 +301,9 @@ const CHANGES = CHANGE_ON || new URLSearchParams(location.search).get("changetes
 const LINK = CHANGES ? (location.hash.match(/^#change=([A-Z0-9-]{3,18})\.([a-z0-9]{16,40})$/i)||[]).slice(1) : [];
 let edit = null; // the order being changed, as the script sent it
 const CHANGING = LINK.length===2;
+// "Pay for your order": the link on an invoice, #pay=<order #>.<key>. Needs PayLink.gs in the order sheet's script.
+const PAY = (location.hash.match(/^#pay=([A-Z0-9-]{3,18})\.([a-z0-9]{16,40})$/i)||[]).slice(1);
+const PAYING = PAY.length===2;
 const TAKES_CARD = !CHANGING && (CARD_ON || new URLSearchParams(location.search).get("cardtest")==="1");
 const money = v => Number.isInteger(v) ? String(v) : v.toFixed(2);
 // Card prices of one order. items: [{c: Zelle price of one in cents, q: how many}], fee: delivery charge in cents, or 0.
@@ -699,7 +702,7 @@ $("paid").addEventListener("click",()=>{ $("paid").hidden = true; $("paidMsg").t
 
 // ---- change or cancel a placed order. The script decides every price, and whether the order can still be changed.
 const wa = text => `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
-const WA_BTN = t => `<a class="pbtn" style="background:#1f8f4e" target="_blank" rel="noopener" href="${wa(`About my order ${LINK[0]}: `)}">${t||"Message us on WhatsApp"}</a>`;
+const WA_BTN = t => `<a class="pbtn" style="background:#1f8f4e" target="_blank" rel="noopener" href="${wa(`About my order ${LINK[0]||PAY[0]}: `)}">${t||"Message us on WhatsApp"}</a>`;
 const partOf = k => { const [i,s] = k.split("|"); return `${ITEMS[i].n} ${s}`.toLowerCase(); };
 const ALL = ITEMS.flatMap((it,i)=>Object.keys(it.p).map(s=>`${i}|${s}`));
 // The box at the top, with only it on the page (wait) or the form under it.
@@ -786,6 +789,42 @@ $("chgCancel").addEventListener("click",()=>{
   changeSend({action:"orderCancel"}, r=>{ edit = null; changeNote("Your order is cancelled", r.got ? `We'll refund you $${money(r.got)} ${o.card?"to your card":"by Zelle"}.` : "You don't owe anything, so please don't send a payment.", NEW_BTN+WA_BTN()); },
    m=>{ $("chgYes").disabled = false; $("chgYes").textContent = "Yes, cancel my order"; $("chgFail").textContent = m; }); };
 });
+// ---- pay for a placed order, from the link on its invoice. The script decides both prices.
+const PAID_UP = {
+ paid:["This order is paid","Thank you! You don't need to do anything."],
+ cancelled:["This order is cancelled","Please don't send a payment."],
+ ask:["Please message us","We'll send you the right amount on WhatsApp."],
+ gone:["We can't find this order","Please message us on WhatsApp and we'll help."]};
+const payClosed = s => { const [h,m] = PAID_UP[s]||PAID_UP.ask; changeNote(h, m, WA_BTN()); };
+const PAY_FAILED = "That didn't work. Please try again, or pay by Zelle.";
+function payOpen(){
+ changeNote("Pay for your order","Opening your order...");
+ ask({action:"payGet", oid:PAY[0], key:PAY[1]}).then(d=>{
+  if(d.pay && d.pay.state==="open") payShow(d.pay); else if(d.pay || d.state) payClosed(d.pay ? d.pay.state : d.state); else throw 0;
+ }).catch(()=>{ changeNote("Pay for your order","We couldn't open your order. Check your connection and try again.",`<button class="pbtn alt" type="button" id="payRetry">Try again</button>`+WA_BTN()); $("payRetry").onclick = payOpen; });
+}
+function payShow(p, msg){
+ const no = /^\d{3,6}$/.test(p.no||"") ? p.no : "", zelle = p.zelle.toFixed(2), card = p.card.toFixed(2), label = `Pay $${card} now`;
+ changeNote(no ? `Pay for order ${no}` : "Pay for your order", msg||"Choose how you want to pay.", `<ul id="payItems"></ul>
+<div class="paybox"><p style="margin:0"><b>Zelle, $${zelle}</b><br>Zelle tag: <b>${ZELLE}</b><br>Name shown: ASEES FOODS LLC${no ? `<br>Please write ${no} in the note.` : ""}</p>
+<button class="pbtn alt" type="button" id="payCopy">Copy ${ZELLE}</button></div>
+<div class="paybox"><p style="margin:0"><b>${CARD_LABEL}, $${card}</b><br>A little higher than Zelle, to cover card processing. Secured by Shopify.</p>
+<button class="pbtn" type="button" id="payCard">${label}</button>
+<p id="payErr" role="alert" style="color:var(--chi)"></p></div>`);
+ p.items.forEach(t=>{ const li = document.createElement("li"); li.textContent = t; $("payItems").append(li); });
+ const b = $("payCard"), back = m => { b.disabled = false; b.textContent = label; $("payErr").textContent = m; };
+ $("payCopy").onclick = e => copy(ZELLE, e.currentTarget);
+ b.onclick = () => {
+  b.disabled = true; b.textContent = "Opening the payment page..."; $("payErr").textContent = "";
+  ask({action:"payCard", oid:PAY[0], key:PAY[1], total:p.card}, 90000).then(d=>{
+   if(d.ok && /^https:\/\/(www\.aseesfoodsllc\.com|[a-z0-9-]+\.myshopify\.com)\//.test(d.url||"")) return location.assign(d.url);
+   if(d.state==="price" && d.pay) return payShow(d.pay, "Your order was just updated. Please check the new amount.");
+   if(d.state) return payClosed(d.state);
+   back(d.error||PAY_FAILED);
+  }).catch(()=>back(PAY_FAILED));
+ };
+}
+if(PAYING) addEventListener("pageshow", e=>{ if(e.persisted) payOpen(); }); // back from the payment page
 if(CHANGES) addEventListener("hashchange",()=>location.reload()); // the link opened from this same page
 
 // ---- thank-you question, one tap, one answer an order
@@ -799,13 +838,14 @@ async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textConten
 $("cz").addEventListener("click",e=>copy(ZELLE,e.currentTarget));
 $("ce").addEventListener("click",e=>copy("orders@aseesfoodsllc.com",e.currentTarget));
 $("ca").addEventListener("click",e=>copy(dueStr,e.currentTarget));
+if(PAYING){ document.body.classList.add("chg"); $("band").textContent = "Pay for your order."; }
 if(CHANGING){ document.body.classList.add("chg"); $("band").textContent = "Change or cancel your order."; }
 render();
-if(CHANGING) changeOpen(); else cardReturn();
+if(PAYING) payOpen(); else if(CHANGING) changeOpen(); else cardReturn();
 }
 </script>
 <p style="text-align:center;font-size:13px;margin:12px 0 0"><a href="/privacy/" target="_blank" rel="opener" style="display:inline-block;padding:10px 14px;color:#6b6258">Privacy policy</a></p>
-<p style="text-align:center;color:#9a948c;font-size:12px;margin:2px 0 8px">Form version 1-Jan-3</p>
+<p style="text-align:center;color:#9a948c;font-size:12px;margin:2px 0 8px">Form version 2-Jan-1</p>
 <script src="track.js"></script>
 </body>
 </html>
